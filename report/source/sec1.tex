@@ -1,0 +1,86 @@
+\section{Question and continuous model}
+\label{sec:question}
+
+Our driving question is whether verified improvements in traffic numerics yield better predictions of observed density. Analytic verification establishes accuracy for a known PDE solution. All road observations and forecast scores below come from the supplied I-80 trajectory extract. The Federal Highway Administration's NGSIM I-80 trajectories describe eastbound traffic through a short section containing six through lanes and the Powell Street on-ramp \cite{ngsim,provenance}. A traffic analyst may infer a characteristic direction and speed from a fitted flow--density relation. Our principal question is how much that inference survives defensible changes in sample support, bin width, fitted density range, and lane aggregation. A distinct question is whether a feature can be tracked in space and time. We do not equate the two. This phrasing follows the authentic-situation formulation gate in the project materials \cite{pack}.
+
+Table~\ref{tab:gate} records the seven formulation-gate answers in the form required before a numerical method is chosen. The principal question in row 2 names no numerical method. Rows 3--7 identify the measured support, the reduction, the quantity of interest, a falsifying observation, and the narrower fallback question actually followed when feature tracking failed.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Formulation-gate answers for the I-80 case.}
+\label{tab:gate}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.71\textwidth}@{}}
+\toprule
+Gate item & Answer in this report \\
+\midrule
+1. Decision, inference or uncertainty; intended user &
+Whether a fitted LWR closure can support diagnostic inferences about queue waves from one 15-minute trajectory panel. The intended user is a traffic analyst or calibration practitioner deciding whether the fitted relation may be read as wave-speed evidence. The evidence does not support operational control. \\
+2. Principal question, without naming a method &
+How much does the congested-branch characteristic speed implied by the I-80 panel change under defensible choices of sample support, bin width, fitted density range and lane aggregation, and can the same record identify a propagating density feature independently of that fitted closure? \\
+3. Measured quantity, metadata, what is missing &
+Edie 50\,ft $\times$ 10\,s density and flow for through lanes 1--6, 35 complete cells over 1,750\,ft and 90 ten-second intervals. Missing: measured ramp inflow, an independent queue or detector count, a second day or incident, and an error model for trajectory reconstruction. \\
+4. Simplest defensible IBVP; what the reduction omits &
+Homogeneous scalar LWR on $[0,1750]$\,ft with a quadratic flux, an initial profile taken from the latest complete ten-second panel row, and held endpoint densities. It omits the Powell Street on-ramp source, six-lane aggregation and lane changes, spatial and driver heterogeneity, non-equilibrium behaviour and time-dependent boundary data. It cannot support lane-level, ramp-meter or operational forecasts. \\
+5. Quantity of interest; two plausible outcomes &
+Primary: sensitivity of the fitted congested-branch slope to processing choices, and whether a density feature is separately identifiable and consistent with that slope. Secondary: pooled replay MAE and skill at 10, 30 and 60\,s. Outcome (a): slope stable and a tracked feature agrees with it, and forecast ranking is horizon-invariant, which would support the closure as a diagnostic. Outcome (b): slope varies materially, no coherent feature survives, and ranking changes with horizon, which would confine the closure to a fit property. The evidence is outcome (b). \\
+6. Observation that would make the model or conclusion inadequate &
+Mass drift beyond round-off, density outside its invariant bounds, a computed expansion shock instead of the analytic fan, or a coherently tracked feature whose speed contradicts the fitted slope. For forecast skill, a ranking reversal with horizon and the failed feature tracking are adverse evidence already observed. \\
+7. Feasible scope; narrower fallback question &
+One 15-minute record, 35 cells, five issue times and nine calibration combinations. If feature identification fails, report only the fit-sensitivity study and the within-record replay ranking, with no wave-speed or cross-day prediction claim. This is the path taken. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Continuous model, sign convention and well-posedness}
+\label{sec:model}
+
+Let $\rho(x,t)$ be density and $q(\rho)$ be vehicle flow, with downstream coordinate $x$. The reduced scalar equation is
+\begin{equation}
+\rho_t + \partial_x q(\rho) = s(x,t),\qquad
+q(\rho) = v_f \rho\left(1-\frac{\rho}{\rho_{\max}}\right),\qquad
+0\le \rho\le \rho_{\max}.
+\label{eq:lwr}
+\end{equation}
+The homogeneous numerical benchmarks set $s=0$, $v_f=\rho_{\max}=1$ and use dimensionless $x$, $t$, $\rho$. Periodic boundaries provide a closed conservation check. Open-boundary Riemann tests impose constant exterior states and stop before the waves reach the domain ends. A separate synthetic test uses a localized $s$ to check the storage effect of an entering ramp. These choices are explicit idealisations, not a claim that the measured six-lane section is periodic or free from a ramp source.
+
+The coordinate $x$ increases downstream, so the left boundary is upstream. The conservation law is written in the flux form $+\partial_x q(\rho)$; its characteristic speed is $q'(\rho)=v_f(1-2\rho/\rho_{\max})$, which is positive for $\rho<\rho_{\max}/2$ and negative on the congested branch above it. Vehicles always move downstream with speed $q(\rho)/\rho>0$, whereas a density disturbance on the congested branch travels upstream (toward smaller $x$). For a scalar law, boundary data are required where characteristics enter the domain: at the left (upstream) boundary on the free-flow branch where $q'(\rho)>0$, and at the right (downstream) boundary on the congested branch where $q'(\rho)<0$. At a sonic endpoint $q'(\rho)=0$ the characteristic is stationary, so a boundary density cannot be imposed as a one-sided inflow condition; the interface flux and the entropy selection determine the face value. On a periodic domain the homogeneous scalar conservation law with bounded data is well posed in the entropy sense. On an open interval, when the two held endpoint densities lie on opposite branches, one end supplies inflow and the other is an outflow; the numerical flux at both ends still refers to the held exterior state, which is a constant-state closure rather than a measured boundary history. The open-domain replay in Section~\ref{sec:replay} therefore does not claim that the measured section is a well-posed one-dimensional IBVP with measured boundary data. The influence of the held-end closure is examined in Section~\ref{sec:replay} rather than assumed away.
+
+Equation~\eqref{eq:lwr} and its source are stated in the (mile, hour) system. For observed traffic, the panel stores density $k$ in vehicles/mile and flow $q$ in vehicles/hour, so $\mathrm{d}q/\mathrm{d}k$ has units miles/hour. In the section, $x$ runs from $0$ to approximately $1{,}752.4$\,ft and time is the half-open 900-second window beginning 2005-04-13 23:00:00 UTC. When panel data are combined with $q$ in the conservation law, lengths and times enter as $x_{\rm mi}=x_{\rm ft}/5280$ and $t_{\rm h}=t_{\rm s}/3600$; the flux ratio $\Delta t\,q/h$ is unchanged only when $h$ and $q$ use compatible length--time units. Reported profiles are returned to ft, s and vehicles/mile. Table~\ref{tab:units} records both systems and the conversions; this prevents feet being mixed with hours or miles with seconds in $\rho_t+\partial_x q=s$.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Units and conversions. Equation~\eqref{eq:lwr} is evaluated in the (mile, hour) system; observed panel coordinates use feet and seconds. The dimensionless benchmarks set $v_f=\rho_{\max}=1$.}
+\label{tab:units}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.18\textwidth}l>{\raggedright\arraybackslash}p{0.19\textwidth}>{\raggedright\arraybackslash}p{0.46\textwidth}@{}}
+\toprule
+Quantity & Symbol & Unit in \eqref{eq:lwr} & Panel unit, conversion and note \\
+\midrule
+Position, domain length & $x$, $L$ & mile & ft; $1$\,mi$=5280$\,ft, so $L\approx1752.4$\,ft$=0.3319$\,mi and the analysis grid ends at $1750$\,ft. \\
+Time, step & $t$, $\Delta t$ & hour & s; $1$\,h$=3600$\,s; the $900$\,s window is $0.25$\,h and a $10$\,s average is $1/360$\,h. \\
+Density & $\rho$, $k$ & vehicles/mile & vehicles/mile; Edie cell average over $50$\,ft $\times$ $10$\,s. \\
+Flow & $q$ & vehicles/hour & vehicles/hour; $q=\rho v$ and Edie cell average. \\
+Speed & $v$, $v_f$ & miles/hour & ft/s or miles/hour; $1$\,mph$=5280/3600=22/15$\,ft/s. \\
+Fitted slope & $\mathrm{d}q/\mathrm{d}k$ & miles/hour & miles/hour, also reported in ft/s; equals $q'(\rho)$ for the fitted closure. \\
+Flux source & $s$ & vehicles/(mile\,hour) & Synthetic ramp only; panel $x$ in ft and $t$ in s are converted before use. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The primary quantities of interest are the sensitivity of the fitted congested-branch slope (P1) and the speed of a separately identifiable density feature (P2). The secondary quantities are pooled replay MAE and skill at 10, 30 and 60\,s (S1), and the discrete invariants: mass, density bounds and total variation (S2). The record does not identify P2 independently, so the empirical analysis reports P1 and S1 and discusses what P2 would require. The homogeneous model omits lane changes, merging, heterogeneity, and non-equilibrium behaviour. Consequently the reduced model cannot support lane-specific predictions, evaluation of a ramp-meter setting, queue-spillback prediction at the merge without a node supply rule, or operational forecasting beyond this record. Section~\ref{sec:limits} states these limits alongside the empirical evidence.
+
+\subsection{Initial data, boundary data, compatibility and experiment map}
+\label{sec:qoi}
+
+The smooth benchmark uses a unit periodic road, $0\le x<1$. Its initial density is $0.5+0.1\sin(2\pi x)$, so the values and derivatives agree across the periodic seam. The matching source is specified in Section~\ref{sec:verify}. The open-road benchmarks have one jump at $x=0.5$. Their initial densities agree with the prescribed exterior states near both ends, and the runs end before the waves reach the boundaries. The source-free periodic extension starts from $0.3+0.1\sin(2\pi x)$ and ends at $T=0.15$. The I-80 replay uses the 35 complete cells between 0 and 1,750\,ft. At each issue time, the latest complete ten-second observed profile supplies the initial-state proxy, and its endpoint values supply held exterior data.
+
+Compatibility is checked at each initial--boundary corner. For the periodic manufactured and source-free tests, periodicity supplies compatibility to all orders at the seam. For the two Riemann tests, the initial state equals the exterior state at each end, so the corner data agree exactly at $t=0$; the finite final time is chosen before either wave reaches an end. For the observed replay, the held exterior values are, by construction, the two endpoint values of the issue-time profile, so the discrete corner compatibility condition holds at the issue time; the held values thereafter are an approximation to time-dependent boundary flows, not measured boundary histories. The quantities of interest are mapped to experiments as follows: fitted-slope sensitivity (P1) to Section~\ref{sec:data} and Table~\ref{tab:slope}; independent feature speed (P2) to the lag and contour diagnostics of Section~\ref{sec:data}; pooled forecast MAE and skill (S1) to Section~\ref{sec:replay} and Tables~\ref{tab:replaycore}--\ref{tab:issues}; and mass, density bounds and total variation (S2) to Sections~\ref{sec:results}--\ref{sec:weno}.
+
+\subsection{Question evolution: Q0, Q1 and Q2}
+
+\emph{Q0 (initial question).} Before the panel was examined, the question was whether a scheme that resolves a traffic wave accurately also predicts measured density on I-80, and what characteristic speed the 15-minute record implies. This version implicitly treated the fitted slope and an observed wave as interchangeable.
+
+\emph{Q1 (after feasibility and model checks).} The record contains one 15-minute window, no measured ramp inflow, no independent queue count and no second day. The 30 vehicle-second support filter removes every cell below $316.8$ vehicles/mile by construction, so free-flow states are weakly sampled, and a scalar homogeneous model omits the merge. The question was therefore narrowed to a within-record one: how sensitive is the congested-branch slope to sample support, bin width, fitted lower bound and lane aggregation, and can a density feature be tracked independently of that fitted closure? All cross-day, operational and ramp-control claims were dropped.
+
+\emph{Q2 (after preliminary evidence).} The exploratory lag test gave positive upstream delays of 20--30\,s in raw density but incoherent lags, including search-boundary hits, after first differencing; a single 500-vehicle/mile contour was unique in only 9 of 90 ten-second columns. The fitted slope moved from $-5.93$ to $-10.17$\,mph across lower bounds 300--475 vehicles/mile, and forecast ranking reversed between 10\,s and 60\,s. The final question is the one analysed below: processing sensitivity of the closure-implied characteristic speed, existence of an independent feature, and whether verification gains transfer to within-record forecast error at any horizon. The single measurement that would most reduce remaining uncertainty is stated as the next decisive question at the end of Section~\ref{sec:concl}.

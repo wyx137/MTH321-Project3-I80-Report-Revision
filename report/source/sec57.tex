@@ -1,0 +1,173 @@
+\section{Interpretation and limitations}
+\label{sec:limits}
+
+The choice of method depends on the objective. Course Rusanov provides a monotone reference update with a direct CFL argument. Godunov is a useful first-order choice when the interface wave or receiving capacity matters. MUSCL gives the best measured cost at the specified smooth-error target among the three core schemes. WENO offers still lower smooth errors in the periodic experiment, with extra reconstruction and fallback work near sharp fronts. The replay adds observation-side evidence, but only within one short traffic record. The observed section contains a merge, multiple lanes, spatial and temporal aggregation, decimation from native 0.1-s observations, selection by vehicle-seconds, and regime drift. Lane transitions can be counted, but the replay has no measured ramp-meter command or independent queue counter. Forecast boundary densities are held from issue time, and the initial profile is a ten-second average used as a state proxy. Five issue episodes cannot establish forecasting skill across independent incidents or days. Taken together, the numerical and observational evidence supports a retrospective within-record diagnosis of the fitted closure and its replay behaviour, not operational prediction. Table~\ref{tab:claims} gathers the major claims of Sections~\ref{sec:results}--\ref{sec:limits} against their evidence, assumptions and competing explanations, so that the scope of each statement can be checked in one place.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Major claims, their evidence, assumptions and competing explanations or limitations.}
+\label{tab:claims}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}@{}}
+\toprule
+Claim & Evidence & Assumptions & Competing explanation / limitation \\
+\midrule
+Godunov reduces the 100-cell shock error relative to fixed-speed Rusanov. & MAE $0.006565\to0.002237$ (Table~\ref{tab:n100}, Fig~\ref{fig:riemann}). & Entropy solution of the strictly concave quadratic flux; exact sampling at cell centres. & Jump-cell $L^1$ depends on reference sampling; single grid size; first-order errors differ in diffusion constant, so the ranking need not persist under reconstruction. \\
+MC-MUSCL--SSP-RK2 is cheapest of the three core schemes at $L^1\le5\times10^{-5}$ on the smooth manufactured problem. & Table~\ref{tab:cost}: 40 vs 640 vs 2560 cells; median solve times $0.0007338$ vs $0.006632$ vs $0.02931$\,s; Fig~\ref{fig:refinement}. & Smooth manufactured solution; same machine; solve-only timing; three repeats. & Smooth test only; ranking may reverse on shocks or observed data; machine-dependent absolute times. \\
+Fixed-speed Rusanov adds numerical diffusion $(\alpha h-a^2\Delta t)/2$; at $\rho_*=0.3$ it adds $0.3h$ relative to upwind. & Modified-equation derivation in \S\ref{sec:disc}; Fig~\ref{fig:tv} compares smoothness and error. & Linearisation about a uniform state; periodic or locally smooth perturbation. & Linear analysis does not predict nonlinear shock behaviour or observed forecast error. \\
+The first-order upwind/Godunov characteristic bound $|c|\le1$, $c=|q'(\rho_*)|\Delta t/h$, is derived from the linear symbol; crossing it grows the alternating mode as $G=1-2c$. & Alternating-mode test: $0.8000$ at $c=0.9$, $1.2000$ at $c=1.1$; 14-step ratios $0.044$ and $12.84$ (\S\ref{sec:verify}). & Linearised, uniform periodic grid; guard bypass only in this test. & This tests the characteristic upwind threshold, not the fixed-speed Rusanov bound $\alpha\Delta t/h\le1$ ($\alpha=v_f$), which follows separately from monotonicity; production runs enforce $0.45$ on $\max|q'|\Delta t/h$. \\
+Riemann runs preserve density bounds and non-increasing total variation. & TV $0.50$ and $0.60$, equal to initial jumps; profiles stay within initial ranges at $N=400$ (Fig~\ref{fig:shockfan}). & Exact Riemann data; first-order Rusanov and Godunov; specific grids. & Tested at one resolution; TV is not a sufficient fidelity diagnostic once reconstruction is active. \\
+WENO5 gives the smallest smooth periodic error but needs fallback on a pulse. & $5.39\times10^{-7}$ at $N=40$, $1.31\times10^{-11}$ at $N=320$; pulse triggers 75 fallback stages (Fig~\ref{fig:weno}, \S\ref{sec:weno}). & Periodic uniform grid; characteristic reference; smooth data before crossing. & Coupled space--time refinement; no sharp nonlinear CFL proof; fallback trades local order for bounds. \\
+The fitted congested-branch slope is fit-dependent ($-5.93$ to $-10.17$\,mph) and not a measured wave speed. & Table~\ref{tab:slope}, Figs~\ref{fig:fd}--\ref{fig:lag}; unit mismatch flagged. & Quadratic closure fitted to binned medians; 30 vehicle-s threshold unless varied. & Support filter removes low-density cells; trajectory reconstruction error unknown; no independent detector count. \\
+No coherent observed wave speed is identified from the lag and contour diagnostics. & Raw lags 20--30\,s (corr.\ 0.42--0.66) become incoherent after differencing; 500-veh/mi contour unique in 9/90 columns. & Exploratory thresholds and contour chosen after inspection; 500-ft pairs; 30 vehicle-s filter. & Not a preregistered test; absence of a coherent lag does not prove no wave exists; needs a separately selected event. \\
+Forecast ranking depends on horizon: LF leads at 10\,s in all nine calibrations; signed upwind leads at 60\,s in all nine with seven solvers. & Tables~\ref{tab:replaycore}--\ref{tab:issues}, Figs~\ref{fig:replaymae}--\ref{fig:allmethods}; representative 60-s errors 81.05 (upwind), 83.75 (Rusanov), 94.82 (persistence). & Common training cutoff 600\,s; held boundaries; ten-second averaged initial state proxy; common mask. & Five issue times share one record; pooled errors correlate across issues; resampling ranges span zero; not an external test set. \\
+Subcell refinement alone does not remove the large replay error. & Mean MAE $89.07\to88.25\to88.18$; mean prediction change $2.41,2.76$ vehicles/mile for 2 and 4 subcells. & Piecewise-constant subcell copies of a 50-ft observation cell; same closure and boundaries. & Does not identify whether closure, ramp flow, boundary holding, noise or averaged initial state dominates. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reproducibility, claim audit and contributions}
+\label{sec:repro}
+
+The numerical claims in Sections~\ref{sec:results}--\ref{sec:limits} rest on one 15-minute extract and one code path. This section records the repository layout, the execution route, the environment and deterministic settings, the mapping from reported objects to scripts and outputs, the audit of material AI-assisted claims and the contribution record of each team member. Bracketed fields mark values that must be supplied from the submitted archive and signed before submission.
+
+\subsection{Repository layout and execution}
+\label{sec:repo}
+
+The archive root is \teamfill{archive name}. Code is separated by numerical task, with the course-supplied data scripts kept distinct from the team-written solvers:
+
+\begin{itemize}
+\item \texttt{download\_i80.py}, \texttt{build\_panel.py} --- course-supplied standard-library retrieval and Edie panel scripts;
+\item \texttt{data/} --- archived raw and panel CSV files with their SHA-256 checksums and access note;
+\item \texttt{solvers/} --- team-written flux, reconstruction, boundary and time-step modules for signed upwind, Rusanov, Godunov, MC-MUSCL--SSP-RK2, classical LF, nonlinear LW and WENO5--SSP-RK3;
+\item \texttt{experiments/} --- separated refinement, Riemann, WENO pulse, slope sensitivity and chronological replay drivers;
+\item \texttt{tests/} --- unit, hand-check, equivalence, translation-equivariance and leakage tests;
+\item \texttt{outputs/} --- generated tables and figure data, and \texttt{figures/} --- the figure files included in this report;
+\item \texttt{configs/} --- the single configuration file holding grid, thresholds, bin widths, issue times, horizons and seeds.
+\end{itemize}
+
+From a clean checkout at the repository root, the complete result set (tables, figures, checksums and tests) is regenerated by
+
+\begin{quote}
+\small\raggedright
+\teamfill{exact one-command reproduction, e.g.\ python run\_all.py --config configs/project3.yaml}
+\end{quote}
+
+The environment used for the reported runs was \teamfill{Python version; NumPy version; Matplotlib version; operating system and CPU}. No external ODE integrator, sparse solver or CFD library is called. All schemes are explicit; arithmetic is IEEE double precision and no iterative solve tolerance is involved. Randomised resampling uses a fixed seed \teamfill{seed value}; the number of resamples (2,000) is stated in Section~\ref{sec:replay}. Figure generation and file I/O are excluded from the timed solves of Table~\ref{tab:cost}; those timings are the median of three solve-only runs on one machine, with total measured wall-clock time \teamfill{total runtime and machine}.
+
+The SHA-256 hashes of the two data files are listed in Table~\ref{tab:source} and match the course provenance note. The unit-conversion test, the LWR--Burgers equivalence test, the periodic translation-equivariance regression and the post-issue leakage tests are run by the one-command route above. A clean-room reproduction on a second machine or environment was \teamfill{completed on date with identical tables/figures; or not yet completed --- list as the remaining pre-submission action}. The canonical submission set is: (i) this report, including the claim audit and individual contribution statements; (ii) the code archive with \texttt{README.md} and the reproduction command above; and (iii) the slides PDF \teamfill{filename / status}.
+
+\subsection{Output-to-script map}
+\label{sec:outputmap}
+
+Table~\ref{tab:outputmap} links each group of reported results to its driver script and output file. The same table forms part of the archive README.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Output-to-script map for the reported results. Bracketed entries are filled from the submitted archive.}
+\label{tab:outputmap}
+\begin{tabular}{@{}p{0.36\textwidth}p{0.28\textwidth}p{0.28\textwidth}@{}}
+\toprule
+Reported result & Driver script & Output file \\
+\midrule
+Tables~\ref{tab:spatial}--\ref{tab:cost}, Figures~\ref{fig:shockfan}--\ref{fig:refinement} & \teamfill{scripts/} & \teamfill{outputs/} \\
+Tables~\ref{tab:n100}--\ref{tab:classroom}, Figures~\ref{fig:riemann}--\ref{fig:classroom} & \teamfill{scripts/} & \teamfill{outputs/} \\
+Figure~\ref{fig:weno} and WENO pulse check & \teamfill{scripts/} & \teamfill{outputs/} \\
+Table~\ref{tab:slope}, Figures~\ref{fig:panel}--\ref{fig:lag} & \teamfill{scripts/} & \teamfill{outputs/} \\
+Tables~\ref{tab:replaycore}--\ref{tab:issues}, Figures~\ref{fig:replaymae}--\ref{fig:allmethods} & \teamfill{scripts/} & \teamfill{outputs/} \\
+Section~\ref{sec:results} mass and storage checks & \teamfill{scripts/} & \teamfill{outputs/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{AI transparency and claim audit}
+\label{sec:audit}
+
+AI assisted with writing and editing the report and with the layout of equations, figures and tables. It also assisted with implementing the numerical experiments and analysing their results. Table~\ref{tab:audit} audits material claims rather than keystrokes. Each row records the claim or use, the AI contribution, the plausible risk, the independent check with report or repository evidence, and the disposition.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Claim audit for material AI-assisted claims. Dispositions use the worksheet categories accepted, modified or rejected.}
+\label{tab:audit}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.15\textwidth}@{}}
+\toprule
+Claim or use & AI contribution & Plausible risk & Independent check and evidence & Disposition \\
+\midrule
+Entropy-flux branch selection for the concave quadratic flux (shock vs.\ rarefaction, transonic fan). & Drafted the flux cases and suggested the hand-check states $(0.15,0.65)$ and $(0.8,0.2)$. & Reversing shock and fan, or sampling the wrong side at the interface for a concave flux. & Hand calculation: shock speed $1-0.15-0.65=0.20>0$, so interface flux is $q(0.15)=0.1275$, not $q(0.65)=0.2275$; transonic rarefaction gives state $0.5$ and flux $0.25$. Both fluxes are asserted in tests and checked against the analytic fan and shock in Figure~\ref{fig:shockfan}. & Accepted. \\
+Slope units of the observed flow--density relation and the apparent provenance-note mismatch. & Helped draft the slope summary and table. & Copying the provenance note's mixed unit labels, or interpreting a fitted slope as an observed wave speed. & Dimensional analysis: $(\text{veh}/\text{h})/(\text{veh}/\text{mi})=\text{mi}/\text{h}$; $9.4803\times5280/3600=13.9045$\,ft/s. Code includes a unit-conversion test; Table~\ref{tab:slope} reports mph and ft/s and flags the documentation mismatch. & Modified: units corrected; slope is a closure property, not a measured wave speed. \\
+Ramp-source storage balance in the periodic synthetic test. & Suggested the source-discretisation check and wording. & Sign or indexing error in the source term, or mistaking a source-driven increase for conservation. & Telescoping balance in eq.~\eqref{eq:fvupdate}; mass increment compared with integrated localized forcing; shock mass $-0.012$ computed two independent ways in Section~\ref{sec:results}. & Accepted for discretisation; ramp inflow still requires measured boundary fluxes. \\
+WENO5 stability and fallback on a discontinuous pulse. & Assisted with WENO formulas and pulse-test design. & Mis-indexed smoothness indicators, or claiming WENO is universally nonoscillatory/TVD. & Section~\ref{sec:disc} lists all three $\beta_k$ and the face flux; periodic pulse on $N=200$ to $T=0.15$ activates 75 fallback stages in 100 steps, minimum $-5.6\times10^{-13}$, mass drift $5.6\times10^{-17}$; smooth runs in Figure~\ref{fig:weno} trigger none. & Accepted with modified claim: accuracy--robustness tradeoff, not universal TVD. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Challenge checks on material claims}
+\label{sec:challenges}
+
+\emph{Challenge prompt 1: sign, indexing, boundary or final-time risk tested by a hand-computable case.} The entropy-flux branch for the concave traffic flux is the primary risk: for $(U_L,U_R)=(0.15,0.65)$ the shock speed is $0.20>0$, so a sign error in the upwind selection would return $q(0.65)=0.2275$ instead of the correct $q(0.15)=0.1275$. The asserted test uses the hand-computable value. Two boundary and final-time risks are also guarded: the earlier zero-slope periodic ghost closure produced apparent order $1.53$ and was corrected by wrapping the slopes, with a translation-equivariance regression test; text and replay steps are shortened to land on the declared final time and on ten-second averaging endpoints.
+
+\emph{Challenge prompt 2: one claimed order checked by separated refinement, and one stability claim tested against the criterion it carries.} Spatial orders $0.99$, $0.98$ and $2.30$ (Rusanov, Godunov, MUSCL) come from $N=40$, 80, 160, 320 with the time step fixed at $5\times10^{-5}$ (Table~\ref{tab:spatial}); temporal orders $1.02$, $1.02$ and $1.97$ come from $\Delta t=0.002$ to $0.00025$ at fixed $N=64$ against a same-grid reference at $\Delta t=1.25\times10^{-5}$ (Table~\ref{tab:temporal}). The first-order upwind/Godunov stability claim carries the characteristic threshold $|c|\le1$, where $c=|q'(0.2)|\Delta t/h$; the alternating mode gives $|G|=0.8000$ at $c=0.9$ and $1.2000$ at $c=1.1$, with 14-step ratios $0.044$ and $12.84$ on the two sides of that threshold (Section~\ref{sec:verify}). This is not the fixed-speed Rusanov threshold $\alpha\Delta t/h\le1$ with $\alpha=v_f$: at $\rho=0.2$ the two Courant numbers differ by $|q'(\rho)|/v_f=0.6$. The Rusanov bound follows separately from monotonicity, and production runs use the stricter cap $0.45$ on $\max|q'|\Delta t/h$.
+
+\emph{Challenge prompt 3: one citation or derivation traced to a primary or course source, with an assumption check.} The LWR--Burgers map $z=q'(\rho)$ in Section~\ref{sec:disc} was traced to the scalar convex-flux transformation used in the course Burgers example and in the Riemann-problem reference \cite{lec6,klr20,leveque02}. It assumes a homogeneous quadratic flux with constant $v_f$ and $\rho_{\max}$; the affine map reverses the ordering of states, sending the traffic shock $(0.15,0.65)$ to the Burgers shock $(0.7,-0.3)$ and the expansion $(0.8,0.2)$ to a fan. The assumption fails once a ramp source is present, which is stated where the map is used. The WENO5 candidate values, indicators $\beta_k$ and linear weights $d=(0.1,0.6,0.3)$ were checked against Jiang and Shu \cite{jiangshu96}; the uniform-grid, cell-average assumptions match the periodic verification setting, and the open-boundary replay uses a held ghost state rather than the periodic stencil.
+
+\emph{Challenge prompt 4: what evidence would falsify the claim, and the test actually run.} The WENO5 claim would be falsified if a discontinuous profile forced no fallback or produced negative density or mass drift beyond roundoff. The periodic unit-pulse run triggered 75 fallback stages and gave minimum $-5.6\times10^{-13}$ and mass drift $5.6\times10^{-17}$, so the claim was modified to an accuracy--robustness tradeoff rather than universal nonoscillation. A second corrected claim is recorded: the earlier attribution of the low MUSCL order ($1.53$) to limiter degradation was falsified when restoring the wrapped periodic slopes raised the measured order to $2.30$; the boundary defect was corrected and a regression test added. The failed attribution is retained here rather than hidden.
+
+\subsection{Individual contribution statements and handover record}
+\label{sec:contrib}
+
+The five course roles, mapped from the role cards, are project manager; mathematical theory; algorithm implementation; visualization and report; testing and validation. Each member records the decisions they owned, one claim they tested, their own use of AI, and the limitation they raised. Repository references follow the handover record \teamfill{handover file/commit}. Signatures and dates are completed on submission.
+
+\noindent\emph{Member \teamfill{1}.}
+\begin{itemize}[itemsep=0.15em,topsep=0.2em]
+\item Name and student ID: \teamfill{name, ID}.
+\item Course role and role card: \teamfill{one of the five course roles; corresponding role card}.
+\item Owned decisions and repository evidence (model, implementation, verification and review): \teamfill{decisions; files/commits/tests that evidence them}.
+\item Claim, assumptions, falsifying test and result: \teamfill{one claim this member owns; its assumptions; the test that could refute it; measured result and location in this report}.
+\item Personal AI use, independent check and decision: \teamfill{what AI helped with; how it was independently checked; accepted/modified/rejected and why}.
+\item Teammate contributions and role rotation: \teamfill{what teammates contributed; handover record file/commit}. Limitation raised: \teamfill{limitation}.
+\item Signature and date: \teamfill{signature}; \teamfill{date}.
+\end{itemize}
+
+\noindent\emph{Member \teamfill{2}.}
+\begin{itemize}[itemsep=0.15em,topsep=0.2em]
+\item Name and student ID: \teamfill{name, ID}.
+\item Course role and role card: \teamfill{one of the five course roles; corresponding role card}.
+\item Owned decisions and repository evidence (model, implementation, verification and review): \teamfill{decisions; files/commits/tests that evidence them}.
+\item Claim, assumptions, falsifying test and result: \teamfill{one claim this member owns; its assumptions; the test that could refute it; measured result and location in this report}.
+\item Personal AI use, independent check and decision: \teamfill{what AI helped with; how it was independently checked; accepted/modified/rejected and why}.
+\item Teammate contributions and role rotation: \teamfill{what teammates contributed; handover record file/commit}. Limitation raised: \teamfill{limitation}.
+\item Signature and date: \teamfill{signature}; \teamfill{date}.
+\end{itemize}
+
+\noindent\emph{Member \teamfill{3}.}
+\begin{itemize}[itemsep=0.15em,topsep=0.2em]
+\item Name and student ID: \teamfill{name, ID}.
+\item Course role and role card: \teamfill{one of the five course roles; corresponding role card}.
+\item Owned decisions and repository evidence (model, implementation, verification and review): \teamfill{decisions; files/commits/tests that evidence them}.
+\item Claim, assumptions, falsifying test and result: \teamfill{one claim this member owns; its assumptions; the test that could refute it; measured result and location in this report}.
+\item Personal AI use, independent check and decision: \teamfill{what AI helped with; how it was independently checked; accepted/modified/rejected and why}.
+\item Teammate contributions and role rotation: \teamfill{what teammates contributed; handover record file/commit}. Limitation raised: \teamfill{limitation}.
+\item Signature and date: \teamfill{signature}; \teamfill{date}.
+\end{itemize}
+
+\noindent\emph{Member \teamfill{4}.}
+\begin{itemize}[itemsep=0.15em,topsep=0.2em]
+\item Name and student ID: \teamfill{name, ID}.
+\item Course role and role card: \teamfill{one of the five course roles; corresponding role card}.
+\item Owned decisions and repository evidence (model, implementation, verification and review): \teamfill{decisions; files/commits/tests that evidence them}.
+\item Claim, assumptions, falsifying test and result: \teamfill{one claim this member owns; its assumptions; the test that could refute it; measured result and location in this report}.
+\item Personal AI use, independent check and decision: \teamfill{what AI helped with; how it was independently checked; accepted/modified/rejected and why}.
+\item Teammate contributions and role rotation: \teamfill{what teammates contributed; handover record file/commit}. Limitation raised: \teamfill{limitation}.
+\item Signature and date: \teamfill{signature}; \teamfill{date}.
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:concl}
+
+Resolving a wave more sharply helped when its exact solution was known. On the observed road, the lowest-error method depended on the forecast horizon. The rankings alone cannot isolate the effect of smoothing because signed upwind also freezes the characteristic speed. Classical LF led at 10\,s in all nine calibration settings, while frozen-speed signed upwind led at 60\,s in all nine when all seven solvers were included. The five issue times share one traffic record, so this comparison establishes a within-record ranking. Figure~\ref{fig:lag} leaves the observed wave speed unresolved. The evidence supports a retrospective within-record diagnosis, not operational prediction.
+
+\emph{Next decisive question.} Which single independent record with measured ramp inflow and boundary flows would show whether the horizon-dependent ranking is a property of the closure or of this 15-minute episode, and would a density front tracked by a rule fixed before inspection have an arrival time predicted by the calibrated model?

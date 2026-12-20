@@ -1,0 +1,251 @@
+\section{Verification design}
+\label{sec:verify}
+
+Following the method-of-lines setup in Lecture 5, the finite-volume flux difference defines a spatial operator before a time integrator is chosen. The lecture's heat example uses a second difference for diffusion, whereas the traffic problem uses interface fluxes for transport. The same verification protocol applies: suppress one error before measuring the other \cite{lec5,lec5supp}. Here the spatial test keeps the time step small and the temporal test holds the spatial operator and grid fixed. A refinement at fixed Courant number alone would mix both effects. For smooth verification, we prescribe the periodic manufactured cell-average field corresponding to $\rho=0.5+0.1\sin[2\pi(x-0.3t)]$. Its source is $s=(q'(\rho)-0.3)\rho_x$. This independent analytic object permits an $L^1$ error defined as $N^{-1}\sum_j|U_j-\bar\rho_j|$. For each of the three schemes, spatial refinement uses $N=40,80,160,320$ with maximum $\Delta t=5\times10^{-5}$; temporal refinement holds $N=64$ and compares each step with the same scheme on that grid at $\Delta t=1.25\times10^{-5}$. We fit slopes from actual logarithmic ratios. A second, nonlinear stress test uses analytical Riemann solutions: $(\rho_L,\rho_R)=(0.15,0.65)$ for a moving shock and $(0.8,0.2)$ for a rarefaction, both at $T=0.12$.
+
+The fidelity checks are mass conservation in a periodic unforced run, invariant physical density bounds, non-increasing total variation for the Riemann data, and a storage increase equal to a known localized source input. A mass drift above roundoff, a new extremum, or a computed stationary expansion discontinuity instead of the analytic fan would falsify the corresponding implementation claim. For an explicit stability falsifier, we excite the alternating mode about $\rho=0.2$ and bypass the production step guard only. Its linearized first-order upwind/Godunov multiplier is $G=1-2c$ for the characteristic Courant number $c=|q'(0.2)|\Delta t/h$. The measured first-step absolute multiplier is $0.8000$ at $c=0.9$ and $1.2000$ at $c=1.1$, matching the prediction. Over 14 steps, the amplitude ratio is about $0.044$ below the threshold $c=1$ and $12.84$ above it. This tests the characteristic upwind bound $|c|\le1$, not the fixed-speed Rusanov bound $\alpha\Delta t/h\le1$ with $\alpha=v_f$; at $\rho=0.2$ those Courant numbers differ by the factor $|q'(0.2)|/v_f=0.6$. This controlled linearized-mode test is separate from production runs, which enforce a $0.45$ CFL.
+
+\noindent Table~\ref{tab:ledger} lists the experiments in the order used below, with the factor changed, the factors held fixed, the reference solution, the measured diagnostic and the report object. Table~\ref{tab:trace} connects the six course learning outcomes to the sections, equations and sources in which each is exercised.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\caption{Experiment ledger. Grid convention: cell averages unless stated; pointwise references are sampled at cell centres. All solvers are explicit in IEEE double precision.}
+\label{tab:ledger}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.03\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.21\textwidth}@{}}
+\toprule
+ID & Question & Changed factor; fixed factors & Grid; final time; reference; diagnostic, tolerance & Expected vs.\ observed; output \\
+\midrule
+E1 & Linearised Godunov vs signed upwind & Changed: $\varepsilon=0.01\to0.001$. Fixed: $N=100$, $\Delta t/h=0.45$, one step, $\rho_*=0.3$, $0.7$. & Cell avgs; sine perturbation; signed-upwind ref; max.\ discrepancy; explicit. & $O(\varepsilon)$: $2.82\times10^{-4}\to2.82\times10^{-5}$; \S\ref{sec:disc}. \\
+E2 & LWR--Burgers vs course stencil & Changed: none. Fixed: $N=100$, Courant $0.45$, two step profiles, one step. & Cell avgs; direct Burgers stencil; max.\ abs.\ difference; explicit. & Roundoff $1.11\times10^{-16}$; \S\ref{sec:disc}. \\
+E3 & Spatial order, smooth manufactured solution & Changed: $N=40$, 80, 160, 320. Fixed: $\Delta t=5\times10^{-5}$, $T=0.1$, periodic. & Cell avgs; analytic cell averages; $L^1$; explicit. & Orders 1, 1, 2: $0.99,0.98,2.30$; Table~\ref{tab:spatial}, Fig~\ref{fig:refinement}. \\
+E4 & Temporal order, fixed grid & Changed: $\Delta t=0.002$ to $0.00025$. Fixed: $N=64$, $T=0.1$, source as E3. & Cell avgs; difference from $\Delta t=1.25\times10^{-5}$; $L^1$; explicit. & Orders 1, 1, 2: $1.02,1.02,1.97$; Table~\ref{tab:temporal}, Fig~\ref{fig:refinement}. \\
+E5 & Cost at matched $L^1\le5\times10^{-5}$ & Changed: $N$ sweep per scheme. Fixed: same manufactured problem, $T=0.1$, smooth. & Cell avgs; analytic averages; median of 3 solve-only runs; $L^1$, wall time; explicit. & Rusanov 2560, Godunov 640, MUSCL 40 cells; Table~\ref{tab:cost}, Fig~\ref{fig:refinement}. \\
+E6 & Shock and rarefaction & Changed: none (two Riemann data). Fixed: $N=100$, $h=0.01$, $T=0.12$, nominal $\Delta t=0.0045$ shortened at end. & Cell avgs; exact entropy solution at centres; MAE, bounds, TV, 10--90\% width; explicit. & Bounds, TV preserved; widths $4.21h$, $1.63h$, $1.59h$; Figs~\ref{fig:shockfan}, \ref{fig:riemann}; Tables~\ref{tab:n100}, \ref{tab:classroom}. \\
+E7 & Stability falsifier at $\rho=0.2$ & Changed: characteristic $c=|q'|\Delta t/h=0.9$ vs $1.1$ (guard bypass only). Fixed: uniform periodic grid; alternating mode; 14 steps. & Pointwise mode amplitude; linearised upwind/Godunov $G=1-2c$; first-step $|G|$, 14-step ratio; explicit. & $0.8000$ vs $1.2000$; $0.044$ vs $12.84$; \S\ref{sec:verify}. \\
+E8 & Mass, bounds, TV, source storage & Changed: localized source vs unforced. Fixed: periodic domain; matching smoke cases. & Cell avgs; exact jump, integrated forcing; mass drift, extrema, TV; explicit. & Mass $-0.012$ both ways; TV $0.50/0.60$; source storage matched; \S\ref{sec:results}, Fig~\ref{fig:shockfan}. \\
+E9 & WENO5 smooth reference & Changed: $N=40$, 80, 160, 320. Fixed: $T=0.15$, $\Delta t\le0.1h$, periodic, source-free. & Characteristic cell-avg reference (Newton + 8-point Gauss); $L^1$; explicit. & Error falls: $5.39\times10^{-7}$ at $N=40$, $1.31\times10^{-11}$ at $N=320$; Fig~\ref{fig:weno}, \S\ref{sec:weno}. \\
+E10 & WENO5 pulse stress & Changed: unit pulse vs smooth. Fixed: $N=200$, $T=0.15$, periodic. & Cell avgs; mass, density range; fallback count, min, mass drift; explicit. & 75 fallback stages in 100 steps; min $-5.6\times10^{-13}$; drift $5.6\times10^{-17}$; \S\ref{sec:weno}. \\
+E11 & Fitted slope sensitivity & Changed: lower bound 300--475; threshold 10--30; bins 20--40; lane 7 on/off. Fixed: 15-min panel, 1,750\,ft domain. & Cell-centred 50\,ft $\times$ 10\,s panel; binned medians; slope, $R^2$, peak; explicit. & Slope $-5.93\to-10.17$\,mph; lane 7 peak $\approx8{,}489$; Table~\ref{tab:slope}, Figs~\ref{fig:panel}--\ref{fig:lag}. \\
+E12 & Chronological replay & Changed: 9 calibration pipelines; 5 issue times; 3 horizons; 7 solvers + persistence. Fixed: training through 600\,s; mask $\ge10$ veh-s; $\Delta t=0.4h/v_f$. & 50-ft cells; trapezoidal target average; persistence ref; MAE, skill; explicit. & LF leads 10\,s; upwind leads 60\,s; ranking horizon-dependent; Tables~\ref{tab:replaycore}--\ref{tab:issues}, Figs~\ref{fig:replaymae}--\ref{fig:allmethods}. \\
+E13 & Subcell refinement & Changed: 1, 2, 4 subcells per 50-ft cell. Fixed: representative MUSCL 60-s forecasts. & Piecewise-constant subcells averaged back; mean MAE, mean prediction change; explicit. & MAE $89.07\to88.25\to88.18$; change $2.41,2.76$; \S\ref{sec:replay}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Relation of the course learning outcomes (i)--(vi) to the methods, evidence and sources used in this report.}
+\label{tab:trace}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
+\toprule
+Learning outcome & Where demonstrated in this report & Course source / guardrail \\
+\midrule
+(i) Translate an IBVP into a fully specified discrete problem, including initial and boundary data. & \S\ref{sec:model}--\ref{sec:qoi}: equation~\eqref{eq:lwr}, units (Table~\ref{tab:units}), compatibility, QoIs; \S\ref{sec:algo} Algorithm~1 and boundary closures; Table~\ref{tab:cfl}; Table~\ref{tab:source}. & Lecture 5 and supplementary notes; problem definition sheet items 1--2; I-80 pack core. \\
+(ii) Distinguish consistency, stability, convergence, dissipation, dispersion and conservation. & \S\ref{sec:disc} (Lax--Wendroff, entropy, modified equation), \S\ref{sec:consistency} (multipliers and CFL), \S\ref{sec:stability} (Godunov diffusion); \S\ref{sec:results}--\ref{sec:weno} (orders, TV, bounds, mass check); \S\ref{sec:replay} (smoothing vs accuracy). & Lecture 6 (stability and fidelity); Tutorials 10--11 worksheets. \\
+(iii) Separate spatial and temporal error experimentally. & \S\ref{sec:verify} protocol; Table~\ref{tab:spatial} and Table~\ref{tab:temporal}; Fig~\ref{fig:refinement}; coupled WENO refinement explicitly labelled as additional. & Tutorial 12--13 checklist (separated refinement); stability and fidelity guide. \\
+(iv) Select an analysis appropriate to the PDE and boundary treatment. & \S\ref{sec:consistency}: linear Fourier analysis restricted to periodic uniform perturbation; nonlinear monotonicity/entropy for measured merge; open-boundary closure not claimed as well-posed IBVP; \S\ref{sec:verify} falsifier. & Lecture 5--6; von Neumann worksheet assumptions; I-80 pack analysis choices. \\
+(v) Audit both human- and AI-generated numerical claims. & \S\ref{sec:data} unit mismatch flagged; \S\ref{sec:replay} leakage tests; \S\ref{sec:audit} Claim Audit table and \S\ref{sec:challenges} challenge prompts with dispositions. & AI Claim Audit worksheet; role cards (evidence and communication lead); peer review gate. \\
+(vi) Reflect on computational efficiency by comparing schemes' cost at a matched accuracy target. & \S\ref{sec:results}: Table~\ref{tab:cost} at $L^1\le5\times10^{-5}$, median of three solve-only runs; Fig~\ref{fig:refinement} right panel; WENO timing explicitly excluded as exploratory. & Brief minimum evidence chain item 7; problem pack required core. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+\subsection{Numerical verification and measured computational cost}
+\label{sec:results}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Spatial refinement with maximum time step $5\times10^{-5}$ on the smooth manufactured solution. The reported $L^1$ error is the mean absolute cell-average error at $T=0.1$.}
+\label{tab:spatial}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Scheme & $N$ & $L^1$ error & $h$ & steps \\
+\midrule
+Course Rusanov & 40 & 0.00305 & 0.02500 & 2000 \\
+Course Rusanov & 80 & 0.00155 & 0.01250 & 2000 \\
+Course Rusanov & 160 & 0.000779 & 0.00625 & 2000 \\
+Course Rusanov & 320 & 0.00039 & 0.00313 & 2000 \\
+Godunov & 40 & 0.000569 & 0.02500 & 2000 \\
+Godunov & 80 & 0.000293 & 0.01250 & 2000 \\
+Godunov & 160 & 0.000147 & 0.00625 & 2000 \\
+Godunov & 320 & 7.39e-05 & 0.00313 & 2000 \\
+MUSCL & 40 & 3.67e-05 & 0.02500 & 2000 \\
+MUSCL & 80 & 7.33e-06 & 0.01250 & 2000 \\
+MUSCL & 160 & 1.52e-06 & 0.00625 & 2000 \\
+MUSCL & 320 & 3.06e-07 & 0.00313 & 2000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig02_shock_fan.png}
+\caption{At $N=400$ and $T=0.12$, Godunov and MC-MUSCL--SSP-RK2 reproduce a moving entropy shock and the continuous rarefaction fan without leaving the initial density range. The fan distinguishes entropy-respecting evolution from an inadmissible expansion jump. The plotted analytic reference is evaluated at the same cell centres; jump-cell $L^1$ values depend on that convention.}
+\label{fig:shockfan}
+\end{figure}
+
+In Figure~\ref{fig:shockfan}, the shock is concentrated near its predicted front while the second panel fills the expansion with a continuous fan. The fan is the stronger discriminator of entropy selection because a stationary expansion jump could also satisfy a discrete mass check. At $N=400$, both plotted schemes (Godunov and MC-MUSCL) keep the shock in $[0.15,0.65]$ and the fan in $[0.2,0.8]$. For both, the final total variation is $0.50$ on the shock and $0.60$ on the fan, equal to the corresponding initial jumps. The fitted spatial slopes are $0.99$, $0.98$ and $2.30$ for course Rusanov, Godunov and MC-limited MUSCL, respectively. The corresponding fixed-grid temporal slopes are $1.02$, $1.02$ and $1.97$. The first-order slopes for Rusanov agree with the artificial diffusion predicted in Section~\ref{sec:disc}. The spatial fit slightly exceeds the formal second order over this finite range, so it is evidence of accuracy recovery rather than a claim of universal order $2.30$. An earlier implementation set the periodic ghost-cell reconstruction slopes to zero and produced an apparent rate near $1.53$. Restoring the wrapped slopes corrected that boundary defect. This controlled change falsifies the earlier suggestion that limiter degradation alone explained the low rate. Near extrema and discontinuities, the limiter can still reduce local order. A periodic translation-equivariance regression test now guards the boundary treatment.
+
+The shock mass change can also be calculated independently of the discrete update. The initial jump at $x_0=0.5$ separates densities $0.15$ and $0.65$, and the shock speed is $1-0.15-0.65=0.20$. At $T=0.12$ the mass lost over the distance swept by the shock is $(0.15-0.65)(0.20)(0.12)=-0.012$. Integrating inlet minus outlet flow gives $0.12[q(0.15)-q(0.65)]=-0.012$. Both routes agree even though the five computed profiles have different transition widths (Figure~\ref{fig:classroom}).
+
+\begin{table}[H]
+\centering
+\small
+\caption{Temporal refinement at fixed $N=64$ against the same spatial scheme run with maximum step $1.25\times10^{-5}$.}
+\label{tab:temporal}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Scheme & max $\Delta t$ & same-grid $L^1$ difference & steps \\
+\midrule
+Course Rusanov & 0.002 & 2.18e-05 & 50 \\
+Course Rusanov & 0.001 & 1.08e-05 & 100 \\
+Course Rusanov & 0.0005 & 5.35e-06 & 200 \\
+Course Rusanov & 0.00025 & 2.6e-06 & 400 \\
+Godunov & 0.002 & 2.3e-05 & 50 \\
+Godunov & 0.001 & 1.14e-05 & 100 \\
+Godunov & 0.0005 & 5.65e-06 & 200 \\
+Godunov & 0.00025 & 2.75e-06 & 400 \\
+MUSCL & 0.002 & 4.19e-08 & 50 \\
+MUSCL & 0.001 & 1.07e-08 & 100 \\
+MUSCL & 0.0005 & 2.59e-09 & 200 \\
+MUSCL & 0.00025 & 7.05e-10 & 400 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Cheapest tested configuration reaching $L^1\le5\times10^{-5}$ on the smooth manufactured problem. Each time is the median of three solve-only runs; no claim of machine-independent speed is made.}
+\label{tab:cost}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Scheme & $N$ & achieved $L^1$ error & median solve time [s] \\
+\midrule
+Course Rusanov & 2560 & 4.7e-05 & 0.02931 \\
+Godunov & 640 & 3.42e-05 & 0.006632 \\
+MUSCL & 40 & 3.63e-05 & 0.0007338 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig03_refinement_cost.png}
+\caption{Left: separate spatial refinement with a small fixed maximum time step. Centre: time refinement against a same-grid small-step reference. Right: achieved error against measured median solve cost. The comparison uses the same smooth manufactured solution and a common error target, rather than giving one scheme more accuracy and calling it more efficient.}
+\label{fig:refinement}
+\end{figure}
+
+In Figure~\ref{fig:refinement}, the first two panels show that increasing spatial resolution and shrinking the time step each reduce the corresponding error. The two first-order curves have similar slopes, but the fixed-speed Rusanov curve sits higher in the spatial test. The right panel converts that difference into computational work. At the common target $L^1\le5\times10^{-5}$, the cheapest qualifying configurations in the grid sweep use 2560 cells for course Rusanov, 640 for Godunov and 40 for MUSCL (Table~\ref{tab:cost}). They require 569, 143 and 9 steps, respectively. The fixed-speed method is simple per step, but needs a finer mesh to overcome diffusion. We report the median of three timed solves on the same machine, excluding figure generation and file I/O. The ranking is for this smooth test and target. The shock and fan comparison below shows how the gain depends on the solution.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig04_riemann_compare.png}
+\caption{Same-grid comparison on two open-road Riemann problems ($N=100$, $h=0.01$, $T=0.12$). Each scheme uses a nominal time step of $0.0045$ shortened at the end. The dashed curves are the exact entropy solutions sampled at the cell centres.}
+\label{fig:riemann}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mean absolute density error at $N=100$. The periodic smooth test uses the manufactured cell averages at $T=0.1$ with maximum $\Delta t=5\times10^{-5}$. The other two columns use the open-road settings and pointwise references of Figure~\ref{fig:riemann}.}
+\label{tab:n100}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Scheme & Smooth & Shock & Rarefaction \\
+\midrule
+Course Rusanov & 0.001241 & 0.006565 & 0.01051 \\
+Godunov & 0.0002345 & 0.002237 & 0.00529 \\
+MUSCL & 4.692e-06 & 0.002057 & 0.0004147 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the left panel of Figure~\ref{fig:riemann}, the front moves from $x=0.5$ to $0.524$, as the shock speed predicts. The fixed-speed flux spreads the jump across more cells. In the right panel the exact fan spans $0.428<x<0.572$ at the final time. MUSCL follows the fan most closely, particularly where it joins the constant states. Table~\ref{tab:n100} shows a much larger reduction from Godunov to MUSCL for the fan than for the shock. Limiting restricts the slopes at a jump, while smooth parts of the fan benefit from reconstruction. The smooth column uses an analytic cell-average reference and likewise shows the cost in accuracy of using a single conservative speed bound instead of resolving the interface waves.
+
+\subsection{Classroom schemes on smooth waves and jumps}
+\label{sec:classroom}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig05_classroom_schemes.png}
+\caption{Classical Lax--Friedrichs, fixed-speed Rusanov and Lax--Wendroff compared with Godunov and MUSCL at $N=100$. The periodic smooth test ends at $T=0.15$ and uses $\Delta t\le0.1h$ and an analytic cell-average reference. The open-road shock and fan end at $T=0.12$ and use $\Delta t\le0.45h$ and the entropy solution sampled at cell centres.}
+\label{fig:classroom}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mean absolute density error against the references in Figure~\ref{fig:classroom}, over all 100 cells in each case.}
+\label{tab:classroom}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Smooth & Shock & Fan \\
+\midrule
+Course Rusanov & 0.001848 & 0.006565 & 0.01051 \\
+Course Lax--Wendroff & 1.906e-05 & 0.003637 & 0.02158 \\
+Classical Lax--Friedrichs & 0.01637 & 0.01326 & 0.01839 \\
+Godunov & 0.000791 & 0.002237 & 0.00529 \\
+MUSCL & 2.089e-05 & 0.002057 & 0.0004147 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the smooth panel of Figure~\ref{fig:classroom}, Lax--Wendroff and MUSCL nearly coincide with the reference. The error table distinguishes them: Lax--Wendroff reaches $1.91\times10^{-5}$ and MUSCL $2.09\times10^{-5}$, compared with $1.85\times10^{-3}$ for Rusanov. At this resolution the course second-order scheme is marginally more accurate than MUSCL on the smooth data. This one-grid comparison makes no claim about the asymptotic order of either method.
+
+The centre panel of Figure~\ref{fig:classroom} shows two different errors. Rusanov's term $-\alpha(R-L)/2$ reduces the flux at an increasing density jump, leaving more vehicles on the low-density side and adding fewer to the high-density side, relative to the centred flux. Both effects reduce the contrast across the jump. The smooth linearisation in Section~\ref{sec:disc} separately predicts extra numerical diffusion when the fixed speed bound exceeds the local wave speed. At the final time, interpolating the locations of densities $0.20$ and $0.60$ gives a 10--90\% transition width of $4.21h$ for Rusanov, $1.63h$ for Godunov and $1.59h$ for MUSCL. These are measurements of the monotone profiles at this grid size. The exact shock is a discontinuity.
+
+Classical Lax--Friedrichs gives the widest shock, $8.20h$, while preserving the initial density range. Its smooth error of $0.0164$ in Table~\ref{tab:classroom} explains the visibly damped amplitude in the left panel. Here $\Delta t/h=0.1$ on full steps, so its dissipative speed $h/\Delta t=10$ is ten times the fixed Rusanov bound. On the shock, full steps use $\Delta t/h=0.45$. The classical scheme remains a useful conservative check, but its additional averaging is expensive in spatial resolution under these particular step choices.
+
+Lax--Wendroff keeps a sharper front than Rusanov here, with ringing visible around the transition. Its final shock profile ranges from $0.0533$ to $0.6576$, outside the initial interval $[0.15,0.65]$. Godunov and MUSCL remain within that interval in this run. All five give the same net storage change, $-0.012$ to roundoff, as the boundary fluxes require. The negative downwind weight derived in Section~\ref{sec:disc} explains how a conservative update can produce these extrema. The measured minimum quantifies their size for this shock.
+
+The right panel exposes a different problem. The initial states $0.8$ and $0.2$ have equal LWR flux $0.16$, so the Lax--Wendroff correction is zero and every initial numerical face flux equals $0.16$. The update leaves the entire expansion jump stationary. Its mass and density range agree with the initial data, but the reference is a spreading entropy fan. Godunov chooses the state $\rho=0.5$ at the transonic interface and gives flux $0.25$, so it initiates the expansion. Rusanov also spreads the jump. MUSCL retains the Godunov flux and reduces the fan error further, from $0.00529$ to $0.000415$ in Table~\ref{tab:classroom}. The fan is where the reconstruction makes the larger difference. On the shock the error falls only from $0.00224$ to $0.00206$. This pattern is consistent with limiting near the jump. Because MUSCL also changes the time integrator, the table measures the combined effect.
+
+\subsection{Higher-order extension: WENO5 and SSP-RK3}
+\label{sec:weno}
+
+Jiang and Shu measure the smoothness of each stencil by integrating squared derivatives of its candidate polynomial (Section 3 of \cite{jiangshu96}). Large derivatives reduce the weight of a stencil spanning a jump. On smooth data the weights can approach the optimal combination for fifth-order spatial accuracy. Section~\ref{sec:disc} lists the three candidate values $p_0,p_1,p_2$, the three indicators $\beta_0,\beta_1,\beta_2$ and the nonlinear weights; the right-face value is their weighted combination and the mirror stencil supplies the opposite face state. The same Godunov flux couples both states, so the update remains conservative. This verification uses periodic boundaries. The observed replay uses held exterior states for open boundaries.
+
+WENO reconstruction does not by itself guarantee physical cell averages. We therefore reject an entire high-order Euler candidate if any value leaves $[-10^{-12},\rho_{\max}+10^{-12}]$ and recompute that Euler stage using first-order Godunov. This global fallback preserves the telescoping flux balance; clipping individual cells would not. It deliberately trades local high-order accuracy for a straightforward invariant-domain safeguard. Zhang and Shu enforce bounds by scaling a reconstructed polynomial towards its own cell mean, preserving that mean \cite{zhangshu10}. Our retry instead discards high-order fluxes across the whole grid for the rejected stage. The pulse experiment below counts the resulting cost in lost high-order stages. The tolerance permits roundoff-level excursions. A fallback counter exposes how often the safeguard activates.
+
+The new reference test has no manufactured source. Before characteristics intersect, $\rho_0(\xi)=0.3+0.1\sin(2\pi\xi)$ satisfies $x=\xi+[1-2\rho_0(\xi)]t$. Newton iteration inverts this relation, and eight-point Gauss quadrature computes reference cell averages at $T=0.15$, before the first crossing time $1/(0.4\pi)$. The step is capped at $0.1h$ for all four schemes. This is a coupled space--time refinement for the additional comparison, not a replacement for the separate core refinements. SSP-RK3 is third order in time, so fifth-order spatial reconstruction does not imply fifth-order accuracy under every refinement protocol.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig06_weno_smooth.png}
+\caption{Common smooth, source-free test for course Rusanov, Godunov, MUSCL and WENO5. Mean absolute density error is measured against characteristic reference cell averages at $T=0.15$ with maximum $\Delta t=0.1h$.}
+\label{fig:weno}
+\end{figure}
+
+Figure~\ref{fig:weno} compares the four full schemes, including their different time integrators. At $N=40$, the course Rusanov error is $4.50\times10^{-3}$. The other $L^1$ errors are approximately $1.94\times10^{-3}$ (Godunov), $1.35\times10^{-4}$ (MUSCL), and $5.39\times10^{-7}$ (WENO). At $N=320$, the course Rusanov error is $5.84\times10^{-4}$, while the other errors are $2.49\times10^{-4}$, $1.81\times10^{-6}$, and $1.31\times10^{-11}$. No fallback occurs on these smooth runs. Timing this extension currently uses a single exploratory solve and is excluded from the repeated matched-target efficiency conclusion of the core study. A separate WENO stress check uses a periodic unit pulse on $N=200$ to $T=0.15$. It activates 75 fallback Euler stages in 100 complete steps; the density minimum is about $-5.6\times10^{-13}$, maximum below one, and mass drift about $5.6\times10^{-17}$. This exposes the accuracy--robustness tradeoff rather than silently claiming that WENO is universally nonoscillatory or TVD.
+
+\subsection{What each method gains and gives up}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Choice of discretisation by test objective. The matched-cost result uses the manufactured smooth case. The four-method accuracy result uses the source-free periodic case in Figure~\ref{fig:weno}.}
+\label{tab:methods}
+\begin{tabular}{@{}p{0.17\textwidth}p{0.39\textwidth}p{0.38\textwidth}@{}}
+\toprule
+Method & Advantage in this study & Limitation and when it matters \\
+\midrule
+Classical Lax--Friedrichs & Two-neighbour update, conservative and monotone under the scalar CFL condition. & At the shared shock step cap its front spans $8.20h$, against $1.63h$ for Godunov and $1.59h$ for MUSCL (Figure~\ref{fig:classroom}). \\
+Course Rusanov & Simple forward-Euler flux with a fixed speed bound and a direct maximum-principle proof for the homogeneous update. A useful control for a new implementation. & The same global dissipation acts at every face. It spreads the shock and needs the finest mesh to meet the smooth error target in Table~\ref{tab:cost}. \\
+Nonlinear Lax--Wendroff & In the shared smooth test its error is close to MUSCL's on the same grid. It needs no reconstruction limiter. & Ringing sends the shock outside its initial range. The symmetric expansion remains stationary in this implementation. See Figure~\ref{fig:classroom}. \\
+Godunov & Uses the exact interface wave for the concave LWR flux. It reduces shock error at the same grid size and gives a demand/supply flux suitable for the merge. & Piecewise constant reconstruction remains first order. Smooth gradients and the rarefaction are more diffuse than with MUSCL in the benchmark. \\
+MC-MUSCL + SSP-RK2 & Limited slopes improve the smooth and rarefaction results. This is the cheapest of the three core methods at the specified smooth error target. & Reconstruction and two stages add work. The limiter can reduce the local order at a jump, and the I-80 replay shows that a higher smooth order does not guarantee smaller forecast error. \\
+WENO5 + SSP-RK3 & Smallest measured error in the common smooth periodic test. Its weighted stencils allow steep and smooth regions to be treated differently. & Wider stencils and three stages increase implementation work. The pulse activates 75 fallback stages. Open-road replay results appear in Figure~\ref{fig:allmethods}. Repeated matched-cost timings cover the core schemes only. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The controlled comparisons in Table~\ref{tab:methods} lead to a narrower question for the road data. At a fixed grid size, Godunov resolves the benchmark shock more sharply than Rusanov. At a fixed smooth-error target, MUSCL needs fewer cells than either first-order method. The replay asks whether these advantages also reduce forecast error when the initial state, boundary data and verification target are all estimated from trajectories.

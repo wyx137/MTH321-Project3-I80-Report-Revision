@@ -1,0 +1,265 @@
+\subsection{Observed I-80 data: processing and model adequacy}
+\label{sec:data}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Least-squares slope of retained 25-vehicle/mile binned medians above each lower density, with a 30-vehicle-second support threshold. Units follow directly from (veh/hour)/(veh/mile) = mile/hour. These are fitted closure slopes, not observed disturbance speeds.}
+\label{tab:slope}
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Lower density [veh/mi] & slope [mph] & slope [ft/s] & $R^2$ \\
+\midrule
+300 & $-5.93$ & $-8.70$ & 0.715 \\
+350 & $-7.61$ & $-11.16$ & 0.880 \\
+400 & $-9.07$ & $-13.30$ & 0.958 \\
+425 & $-9.48$ & $-13.90$ & 0.964 \\
+450 & $-9.74$ & $-14.29$ & 0.963 \\
+475 & $-10.17$ & $-14.92$ & 0.967 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With flow in vehicles/hour and density in vehicles/mile, the fitted slope has units miles/hour. Thus $B=-9.4803$ in the raw column ratio is $-13.9045$\,ft/s after multiplication by $5280/3600$. This establishes units, not an independently observed wave speed.
+
+The supplied standard-library downloader retrieved 122,661 one-second trajectory rows, and the supplied panel builder produced 3,007 occupied 50-ft by 10-s through-lane cells. SHA-256 values match those recorded in the provenance note \cite{provenance}. The analysis drops the final partial spatial cell at 1,750\,ft, leaving 3,006 cells. At a 30-vehicle-second support threshold, 2,633 remain. This threshold excludes all cells below $30(5280)/(50\cdot10)=316.8$ vehicles/mile by construction. The filter alone can therefore remove observations from the free-flow branch. Table~\ref{tab:source} collects the retrieval metadata, time window, file counts, checksums and processing decisions behind these numbers.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Source record and processing decisions for the NGSIM I-80 extract.}
+\label{tab:source}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.71\textwidth}@{}}
+\toprule
+Field & Record \\
+\midrule
+Dataset title & Next Generation Simulation (NGSIM) Vehicle Trajectories and Supporting Data \\
+Agency & U.S. Department of Transportation, Federal Highway Administration (FHWA), ITS Joint Program Office \\
+Persistent link / DOI & \url{https://doi.org/10.21949/1504477}; portal dataset \texttt{8ect-6jqj} \\
+Site and event & \texttt{i-80}, eastbound Interstate 80, Emeryville, California; Powell Street on-ramp inside the section; six freeway lanes plus ramp lane 7 \\
+Window and time standard & \texttt{global\_time} $\ge 1113433200000$ and $< 1113434100000$ (half-open): 2005-04-13 23:00:00--23:15:00 UTC = 16:00:00--16:15:00 PDT (UTC$-7$), 900 whole seconds \\
+Access date & 2026-11-04 (reference extract accessed) \\
+Licence and required citation & Creative Commons Attribution--ShareAlike 3.0 Unported (CC BY-SA 3.0). Citation: U.S. Department of Transportation Federal Highway Administration. (2016). \emph{Next Generation Simulation (NGSIM) Vehicle Trajectories and Supporting Data} [Dataset]. Provided by ITS JPO DataHub. \\
+Files, rows and cells & \texttt{ngsim\_i80\_2005-04-13\_1600-1615\_raw\_1s.csv}: 122,661 rows, 1\,s sampling, 2,052 vehicles. \texttt{ngsim\_i80\_2005-04-13\_1600-1615\_panel\_through.csv}: 3,007 occupied 50\,ft $\times$ 10\,s cells for lanes 1--6; final partial cell at 1,750\,ft (covering 1,750--1,752.4\,ft) dropped, leaving 3,006 cells; 30 vehicle-s threshold retains 2,633 cells. \\
+SHA-256 (raw) & \texttt{63c615dad21ad32ae9f5eed7626ed294}\newline \texttt{733627f95e26b18b1050f77ccb4c8204} \\
+SHA-256 (panel) & \texttt{98ee8df59462de275f0be02df96b02b36}\newline \texttt{e7f76a3cc2cbcc8aca19df444b23f86} \\
+Units & Distance in ft along the section (downstream); speed in ft/s; density in veh/mi; flow in veh/h; time in s in the panel and ms since Unix epoch in the raw extract. \\
+Processing & Edie cell averages over 50\,ft $\times$ 10\,s: $k=(1/\Delta x\Delta t)\sum_i\Delta t_i$, $q=(1/\Delta x\Delta t)\sum_i v_i\Delta t_i$, $v=q/k$; one-second samples each represent the following 1\,s step; lanes 1--6 aggregated; threshold stated in vehicle-seconds ($n_{\mathrm{samples}}\Delta t_{\mathrm{sample}}$). \\
+Missing data and filters & The 30 vehicle-s threshold excludes all cells below 316.8 veh/mi by construction (including all 154 cells below 100 veh/mi); lower thresholds 10 and 20 vehicle-s are compared in Figure~\ref{fig:fd}; no free-flow absence is inferred from a filtered plot. In the replay, cells with support below 10 vehicle-s are spatially interpolated from the issue-time profile only; the last complete ten-second profile is a temporal average used as state proxy; endpoint densities are held from issue time. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Montanino and Punzo reconstructed trajectories from the same I-80 quarter-hour (16:00--16:15 local time on 13 April 2005) and checked whether the reconstructed traffic retained its macroscopic patterns \cite{montanino15}. Coifman and Li returned to the original I-80 video and found discrepancies when they extracted vehicle positions independently over part of the site \cite{coifman17}. Our support threshold only counts vehicle-seconds in a cell. Varying it in Figure~\ref{fig:fd} tests which observations enter the fit. It cannot establish the accuracy of their recorded positions or how much trajectory error contributes to the replay MAE.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig07_i80_panel.png}
+\caption{Through-lane density and flow in the stated half-open 15-minute window, displaying cells with at least 10 vehicle-seconds of support. Diagonal features can motivate a predeclared tracking protocol, but this image alone does not measure a wave speed or prove a shock. The six-lane aggregation and the on-ramp complicate the one-dimensional interpretation.}
+\label{fig:panel}
+\end{figure}
+
+Compare the panels of Figure~\ref{fig:panel} at the same position and time. The high-density band near 750\,s in the upstream half corresponds to reduced flow in parts of the right panel. This is consistent with traffic beyond capacity. Bright density and bright flow do not represent the same event. Several tilted bands and missing cells are visible, which motivates testing feature identification separately before interpreting a band as one propagating front.
+
+With 25-vehicle/mile bins, the largest retained median occurs in the 425--450 bin (centre 437.5 vehicles/mile) at about 8,350 vehicles/hour. The local branch slope above 425 is $-9.48$ miles/hour, or $-13.90$ feet/second, with $R^2\simeq0.964$ (Table~\ref{tab:slope}). The accompanying data provenance note reference table prints the same numerical slope as $-9.48$ feet/second and $-6.46$ miles/hour. Direct dimensional analysis of its stated columns gives miles/hour for the raw ratio, and the code includes a unit-conversion test. We therefore report both calculated units and flag the documentation mismatch rather than silently copying it.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig08_fd_sensitivity.png}
+\caption{Changing the vehicle-second threshold exposes low-density points that a 30-second filter excludes; adding the on-ramp lane changes the flow--density curve. The fitted slope also moves when the congested-range lower bound changes. It is a property of the fitted relation, not an independently measured propagation speed.}
+\label{fig:fd}
+\end{figure}
+
+The near-overlap of the three curves in the right panel of Figure~\ref{fig:fd} indicates that the lower bound of the fitted density range drives most of the local slope change in that plot. The left panel shows a different effect. Raising the support threshold removes the low-density portion, and adding lane 7 lifts much of the retained congested branch. At fixed 30-vehicle-second support and 25-vehicle/mile bins, the fitted slope changes from $-5.93$ to $-10.17$ miles/hour as the lower fitted density moves from 300 to 475 vehicles/mile. Including lane 7 changes the retained peak to about 8,489 vehicles/hour and the slope above 425 to $-7.79$ miles/hour; neither is a controlled ramp-inflow measurement. A 60-second time-block resampling within this single window gives a descriptive central 95\% range of about $[-17.94,-9.00]$ feet/second for the fixed-425 slope. It does not describe variability across days or incidents.
+
+The three five-minute subsets have binned peaks at approximately 612.5, 437.5 and 487.5 vehicles/mile. Applying one 425-vehicle/mile cutoff to the first subset crosses its local peak and yields a positive regression slope; there are too few post-peak bins for a reliable congested fit. This is a warning against assuming one stationary relation throughout the 15 minutes. A global quadratic $q=a\rho-b\rho^2$ fit to the 10-vehicle-second binned medians peaks at about 482 vehicles/mile and predicts a positive derivative at 425, whereas the local observed branch fit above 425 is negative. Its implied free speed (about 33.1 miles/hour) and jam density (about 964 vehicles/mile) are extrapolations from this short, selectively retained record, not measured constants. The disagreement motivates reporting local fit sensitivity instead of claiming a uniquely calibrated LWR closure.
+
+For an exploratory observation-side check independent of the fitted $q(\rho)$ slope, we specified four location pairs separated by 500\,ft and maximized pairwise density-series correlation over lags from $-100$ to 100 seconds. At a 30-vehicle-second filter, raw series give positive upstream delays of 20--30 seconds, with correlations about 0.42--0.66. This is compatible with upstream-moving fluctuations. First-differencing the same series, however, gives best lags from $-100$ to 100 seconds with weak or inconsistent correlations. Differencing removes much shared slow variation but also magnifies cell-level noise. Since the inferred speed does not survive this reasonable processing change, we reject a single observed-wave-speed claim from the current panel. Windover and Cassidy estimated propagation by following corresponding features in cumulative vehicle counts at successive detectors \cite{windover01}. To convert our 500-ft separation into a speed, we would likewise need to identify the same disturbance at both ends. A correlation peak that moves to the search boundary when the series is differenced does not identify that disturbance.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig09_lag_correlation.png}
+\caption{Best correlation lag of the upstream series relative to a downstream series for four specified 500-ft pairs. Raw density gives positive upstream delays across support thresholds; first differences do not give a coherent lag. A fitted flow--density slope was not used to obtain either panel.}
+\label{fig:lag}
+\end{figure}
+
+The right panel of Figure~\ref{fig:lag} even reaches the search limits for some differenced pairs, including the $-100$\,s value for the 700--1200\,ft pair. A maximum at the edge of the search range is weak evidence for a physical travel time. This instability across pairs is the reason we report the diagnostic and leave the observed wave speed undetermined.
+
+We also tested whether a single 500-vehicle/mile contour can be located uniquely across the full 15-minute panel. After a three-cell spatial average, a crossing between 200 and 1,500\,ft is unique in only 9 of 90 ten-second columns; 60 columns have multiple crossings and 21 have none. The result is unchanged by support thresholds of 10, 20 and 30 vehicle-seconds. The exploratory level and spatial range were chosen after initial inspection, so this is a diagnostic failure of a whole-window single-front interpretation, not a preregistered confirmatory test. A positive propagation claim needs a separately selected event and an independent validation record.
+
+\subsection{Ramp entries visible in the trajectories}
+\label{sec:ramp}
+
+We sorted the original vehicle records by time and counted a transition when the same vehicle was recorded in lane 7 and one second later in lanes 1--6. We assigned the transition to the time of the second observation. The three successive five-minute intervals contain 70, 67 and 68 transitions (205 in total). These counts are sensitive to missing samples and lane identification. They describe recorded transitions and cannot identify the causal effect of a ramp meter. A junction model also needs a rule for sharing downstream supply \cite{tampere11}. The extract gives no control settings or independently observed alternatives from which to estimate the effect of changing that rule.
+
+\subsection{Chronological replay: do numerical improvements survive observation uncertainty?}
+\label{sec:replay}
+
+\subsubsection{Protocol, temporal alignment and controls}
+
+We fit the quadratic flux using only panel cells whose ten-second averaging interval ends no later than $t=600$\,s. Nine calibration pipelines combine support thresholds of 10, 20 and 30 vehicle-seconds with density-bin widths of 20, 25 and 40 vehicles/mile. All pipelines retain the same downstream domain and receive the same issue-time initial profile. Forecasts are issued at $t=600,660,720,780,840$\,s, each at horizons 10, 30 and 60\,s. The comparison includes persistence and four LWR solvers: classical Lax--Friedrichs (LF), course Rusanov, Godunov and MUSCL. We then extend the same replay to three further methods in the all-method comparison below.
+
+All four share the 50-ft grid and step schedule. Full steps use $\Delta t=0.4h/v_f$ and shorter steps land exactly on the averaging-window endpoints. Thus the classical LF dissipative speed $h/\Delta t$ is $2.5v_f$ on full steps and larger on shortened steps, while Rusanov uses $v_f$ throughout. Figure~\ref{fig:classroom} exposes an entropy failure in unlimited Lax--Wendroff. Its observed replay score below is reported alongside that verification failure.
+
+At issue time, the latest complete ten-second observed profile supplies an initial-state proxy. Cells with support below 10 vehicle-seconds are spatially interpolated from that profile only. The exterior densities are held at the two endpoint values available then. No later observed boundary values are supplied to the PDE. The last completed profile is a temporal average, not an instantaneous state at issue time; this is an explicit modelling approximation. The score target is the final ten-second interval ending at the forecast horizon. We integrate model profiles over that interval using a trapezoidal time sum. This aligns numerical and observed averaging intervals rather than comparing a point prediction to an interval average without disclosure.
+
+The evaluation mask uses finite target cells with at least 10 vehicle-seconds support and is identical for all methods and calibration pipelines. Training support thresholds affect flux fitting only, so they cannot improve apparent skill by discarding difficult evaluation cells. We report the mean absolute error (MAE) on observed densities and the pooled skill $1-\mathrm{MAE}_{\mathrm{method}}/\mathrm{MAE}_{\mathrm{persistence}}$ on the common target cells; Table~\ref{tab:oneforecast} states the scored-cell count for the single-episode comparison. RMS error and a separate high-density subset are not tabulated in this version, so no claim is attached to them; adding them requires exporting the existing per-cell errors without changing the evaluation mask. Positive skill indicates a lower pooled MAE than persistence. The four core solvers and persistence contribute 675 score rows. Signed upwind, Lax--Wendroff and WENO5 contribute a further 405 under the same protocol. All 1,080 rows reuse the same five issue times. This is exploratory chronological replay after inspection of the record, not an untouched external test set.
+
+Automated leakage tests replace all post-600-s calibration data with extreme values and check that the fitted parameters remain unchanged. Another test modifies all profiles after issue time and verifies that the initial profile is unaffected. Constant-state tests check all four open-boundary solvers at one, two and four numerical subcells per observation cell. These tests check the implementation of the declared information cutoff; they do not establish predictive validity of LWR.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Four core solvers and persistence. Chronological replay, training through 600\,s, issue times 600--840\,s. Threshold 20 vehicle-s, calibration bin width 25 veh/mi. Positive skill means lower pooled MAE than persistence on the same target cells.}
+\label{tab:replaycore}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & Horizon [s] & MAE [veh/mi] & Skill \\
+\midrule
+Persistence & 10 & 54.45 & +0.000 \\
+Persistence & 30 & 80.98 & +0.000 \\
+Persistence & 60 & 94.82 & +0.000 \\
+Course Rusanov & 10 & 44.23 & +0.188 \\
+Course Rusanov & 30 & 60.97 & +0.247 \\
+Course Rusanov & 60 & 83.75 & +0.117 \\
+Godunov & 10 & 49.13 & +0.098 \\
+Godunov & 30 & 68.37 & +0.156 \\
+Godunov & 60 & 88.33 & +0.068 \\
+MUSCL & 10 & 49.95 & +0.083 \\
+MUSCL & 30 & 68.67 & +0.152 \\
+MUSCL & 60 & 86.77 & +0.085 \\
+Classical LF & 10 & 43.36 & +0.204 \\
+Classical LF & 30 & 61.30 & +0.243 \\
+Classical LF & 60 & 89.26 & +0.059 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Range across nine calibration pipelines, not nine independent datasets. At 60\,s, the sign of skill changes with processing.}
+\label{tab:ranges}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Method & Horizon [s] & Minimum skill \quad Maximum skill \\
+\midrule
+Course Rusanov & 10 & +0.181 \quad +0.188 \\
+Course Rusanov & 30 & +0.201 \quad +0.252 \\
+Course Rusanov & 60 & +0.049 \quad +0.123 \\
+Godunov & 10 & +0.081 \quad +0.098 \\
+Godunov & 30 & +0.107 \quad +0.158 \\
+Godunov & 60 & $-0.024$ \quad +0.082 \\
+MUSCL & 10 & +0.066 \quad +0.083 \\
+MUSCL & 30 & +0.101 \quad +0.154 \\
+MUSCL & 60 & $-0.024$ \quad +0.100 \\
+Classical LF & 10 & +0.200 \quad +0.204 \\
+Classical LF & 30 & +0.208 \quad +0.246 \\
+Classical LF & 60 & +0.014 \quad +0.062 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Predictive evidence and processing-dependent conclusions}
+
+At the representative settings (20 vehicle-seconds, 25 vehicles/mile), LF has the lowest pooled MAE at 10\,s: 43.36 vehicles/mile, compared with 44.23 for Rusanov. By 30\,s Rusanov leads narrowly (60.97 versus 61.30). At 60\,s LF has the highest MAE of this four-solver comparison (89.26), although it still improves on persistence (94.82). Table~\ref{tab:replaycore} pools cell errors over the same five issues at each horizon.
+
+Across the nine pipelines, 60-s course Rusanov skill ranges from about $+4.9\%$ to $+12.3\%$. Godunov skill at the same horizon ranges from about $-2.4\%$ to $+8.2\%$, and MUSCL from about $-2.4\%$ to $+10.0\%$ (Table~\ref{tab:ranges}). Within the four-solver comparison in Figure~\ref{fig:replaymae}, LF leads at 10\,s and Rusanov at 60\,s. The seven-solver comparison appears in Figure~\ref{fig:allmethods}. Looking at each pipeline separately, LF leads in nine of nine at 10\,s, three of nine at 30\,s and none at 60\,s. In the right panel, all three settings with 40-vehicle/mile bins give negative MUSCL skill at 60\,s, while the settings with 20- or 25-vehicle/mile bins give positive skill. The shading in the left panel spans calibration choices made on the same record. It measures processing sensitivity. The episode-to-episode variation is assessed separately below.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig10_replay_mae.png}
+\caption{Left: median MAE across nine calibration pipelines; shading spans their minimum and maximum. Right: 60-s MUSCL skill for each threshold/bin combination. Training ends at 600\,s; the same five later issue times and target masks apply throughout. The colour change exposes processing-dependent skill.}
+\label{fig:replaymae}
+\end{figure}
+
+For the course Rusanov scheme, the descriptive paired 95\% range for the mean 60-s gain spans about $[-16.0,37.4]$ vehicles/mile. The positive pooled gain across processing settings therefore coexists with uncertainty over the choice of episode. For the resampling check we use the five issue episodes in pairs, preserving the baseline/model pairing. With 2,000 seeded resamples, the central 95\% range for the mean 60-s MUSCL MAE improvement is approximately $[-12.7,28.7]$ vehicles/mile. Most such ranges include zero; we cannot claim reliable improvement across events from five episodes in one short record. Episodes also share the same calibration and traffic regime, so this descriptive resampling does not remove dependence or justify a population-level interval.
+
+To distinguish numerical resolution effects from remaining observational/model error, we repeat the representative MUSCL 60-s forecasts with one, two and four subcells per 50-ft observation cell. Initial values are piecewise constant subcell copies; predictions are averaged back onto the same observation cells before scoring. Mean per-issue MAE changes from about 89.07 to 88.25 and 88.18 vehicles/mile; the mean prediction change relative to the coarse solve is only about 2.41 and 2.76 vehicles/mile. This suggests that further refinement alone is unlikely to remove the much larger observed error in this setup. It does not uniquely identify whether closure, unresolved ramp flow, boundary holding, noise or the averaged initial-state proxy dominates.
+
+\subsubsection{Reading one forecast along the road}
+
+Figure~\ref{fig:720} uses $t=720$\,s, the middle of the five scheduled issue times. This choice fixes the example without ranking episodes by error. The same representative calibration is used throughout. The held-profile forecast is also the initial profile available at issue time. Table~\ref{tab:oneforecast} gives the mean absolute errors over 32 scored cells at each horizon.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig11_replay_720.png}
+\caption{I-80 replay issued at 720\,s. The columns verify the 10-, 30- and 60-s forecasts against the observed intervals $[720,730)$, $[740,750)$ and $[770,780)$\,s. The top row shows density profiles and the bottom row shows signed errors. Negative errors mean underprediction. Gaps in the observed curve and error curves mark cells excluded by the common support rule.}
+\label{fig:720}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mean absolute error in vehicles per mile for the middle forecast episode. The target cells are identical across methods within each horizon.}
+\label{tab:oneforecast}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Method & 10 s & 30 s & 60 s \\
+\midrule
+Persistence & 72.60 & 102.96 & 94.38 \\
+Course Rusanov & 73.95 & 104.43 & 115.81 \\
+Godunov & 70.82 & 102.67 & 114.84 \\
+MUSCL & 70.53 & 101.90 & 113.80 \\
+Classical LF & 78.97 & 109.48 & 119.06 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At 10\,s the largest underprediction is near 825\,ft. The numerical curves rise there relative to persistence but miss the observed peak. At 30\,s the strongest underprediction is near 525\,ft. Rusanov smooths the front across more cells and gives a smaller error at that particular cell than Godunov or MUSCL, although its overall MAE is higher. At 60\,s the observed profile shows high density farther upstream, near 275\,ft. Rusanov, Godunov and MUSCL underestimate that cell by roughly 368--380 vehicles per mile. They also underestimate density across much of the upstream segment, while overestimating some cells farther downstream.
+
+MUSCL has the lowest MAE among the four schemes shown in this episode at all three horizons, but at 60\,s it scores 113.80 vehicles/mile against 94.38 for persistence. Pooling all five issues gives Rusanov the lowest 60-s MAE among these four solvers. The case shows a mismatch shared by all four solvers in the upstream part of the domain. It does not establish whether the main cause was the boundary data, the initial profile or the scalar flux model.
+
+\subsubsection{Why the ranking changes between the two tests}
+
+In Figure~\ref{fig:weno} the reference is the exact evolution of a smooth density profile. At the background density $\rho_*=0.3$, the fixed wave-speed bound in the Rusanov flux is $1$ and the local dimensionless characteristic speed is $0.4$. Substituting these into the linearised calculation in Section~\ref{sec:disc} gives an additional diffusion coefficient of $0.3h$ relative to upwind. This explains why the benchmark penalises Rusanov for damping a resolved gradient.
+
+The I-80 experiment scores forecasts against later ten-second observations, so its error also reflects the fitted flux, held exterior densities and approximate initial profile. At the representative settings the pooled 60-s MAE is 83.75 for Rusanov, 88.33 for Godunov and 86.77 for MUSCL. Among these four solvers, at 60\,s Rusanov leads in all nine processing settings. Table~\ref{tab:issues} shows how this aggregate can coexist with exceptions. At 600\,s Rusanov improves on Godunov by about 22.0 vehicles/mile, whereas at 660\,s Rusanov is about 6.0 worse. The positive pooled gain over persistence at 60\,s has a paired resampling range that spans zero.
+
+\begin{table}[H]
+\centering
+\small
+\caption{MAE by issue time for the representative 60-s replay and mean predicted profile total variation over the five issues. Both diagnostics use density in vehicles/mile. MAE is scored on the common supported target cells. Total variation sums absolute differences over the 34 adjacent pairs of the full 35-cell prediction grid.}
+\label{tab:issues}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Issue time [s] & Persistence & Course Rusanov & Godunov & MUSCL & Classical LF \\
+\midrule
+600 & 114.18 & 59.33 & 81.32 & 77.24 & 52.35 \\
+660 & 76.23 & 98.08 & 92.07 & 91.94 & 116.05 \\
+720 & 94.38 & 115.81 & 114.84 & 113.80 & 119.06 \\
+780 & 80.52 & 45.19 & 50.58 & 47.27 & 56.13 \\
+840 & 118.38 & 111.72 & 112.78 & 115.07 & 111.89 \\
+Mean profile TV & 1470.0 & 238.2 & 362.7 & 380.8 & 171.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig12_tv_error.png}
+\caption{Forecast profile variation (all 35 cells) and error against the observed target (common supported cells) at 60\,s. Each pair of panels uses the same five issue times and the representative calibration. Lower values on the left indicate smoother forecasts. Lower values on the right indicate closer agreement with observations.}
+\label{fig:tv}
+\end{figure}
+
+Figure~\ref{fig:tv} shows why smoothness alone cannot rank forecasts. LF has lower total variation than Rusanov on all five issues, averaging 171.8 versus 238.2 vehicles/mile. Yet LF improves the 600-s issue MAE from 59.33 to 52.35 and worsens the 660-s issue from 98.08 to 116.05. In four of the five issues LF has the larger 60-s MAE. These are paired comparisons on the same observations.
+
+Total variation measures the whole predicted profile. A width in feet for a single observed front would require tracking the same front across space and time. As a local check, at each 60-s target we locate the largest absolute density difference between adjacent supported observation cells and compare the forecasts at that same pair. For the 720-s issue the observed density rises by 264 vehicles/mile across the pair centred on 100\,ft. LF predicts a rise of 4.50 and Rusanov 1.06; Godunov and MUSCL are both nearly flat there. Even the globally smoother LF profile has a larger local rise at this pair than Rusanov. This retrospective diagnostic uses observations only after prediction and does not determine a wave speed or physical front width.
+
+The 10-s LF advantage and its reversal at 60\,s are consistent with two competing effects. In the short term, additional diffusion may damp short spatial fluctuations in the aggregated initial profile that have little value for predicting the later averages. Over longer horizons repeated averaging could attenuate a persistent density peak. Alternatively, diffusion could spread a density feature into cells where the sharper solutions place it too late or too far downstream. Coifman and Li found position discrepancies by independently extracting I-80 trajectories from video \cite{coifman17}. Our scoring target averages those kinds of observations over cells and time. Their trajectory-level comparison supplies no estimate of how much of our cell-level variation comes from measurement error. Total variation cannot separate them, and the large upstream deficit at 720\,s shows that smoothing can coexist with a worse forecast. Establishing the cause would require independent episodes and controlled changes to input smoothing or measured boundary data. The result supported here is a reversal of the ranking for these two evaluation tasks.
+
+\subsubsection{All seven methods on the same observed targets}
+\label{sec:seven}
+
+For signed upwind we linearise at the spatial mean of the available issue-time profile. Its signed speed $a=q'(\bar\rho)$ stays fixed for that forecast. For nonlinear Lax--Wendroff we use the course midpoint flux from Section~\ref{sec:disc} without clipping. WENO5 now uses three constant exterior ghost cells at each end. Each stage reconstructs the interior face states, holds the exterior face state at its issue-time value, and uses the Godunov flux. It retries a stage with first-order Godunov if an updated cell leaves the fitted physical range. All three use the same time-step sequence, ten-second target average and evaluation mask as the first four solvers.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig13_all_methods.png}
+\caption{Observed I-80 replay for seven solvers and persistence. Each marker pools absolute density errors over supported target cells at five issue times. Calibration support is 20 vehicle-seconds with 25-vehicle/mile bins. Farther left means smaller error.}
+\label{fig:allmethods}
+\end{figure}
+
+In Figure~\ref{fig:allmethods}, moving from 10 to 60\,s changes the relative ranking. LF leads at 10\,s (43.36 vehicles/mile). Signed upwind leads at 60\,s (81.05), ahead of Rusanov (83.75), MUSCL (86.77) and WENO5 (86.99). Across all nine calibrations LF leads at 10\,s and upwind at 60\,s. At 30\,s Rusanov leads in six settings and LF in three. The simpler linear model transports the whole profile at one speed. Its 60-s score warrants testing that approximation on a second record. The score alone cannot show whether freezing the speed compensates for uncertain calibration, boundary data or observation averaging.
+
+Unlimited Lax--Wendroff scores 94.40 at 60\,s against persistence at 94.82. None of its 135 runs exceeded the fitted physical interval at a completed step. This range check is weaker than the entropy test in Figure~\ref{fig:classroom}. WENO required zero fallback stages in its 135 observed runs, whereas its discontinuous verification pulse did trigger the safeguard. The common replay supplies 1,080 method--issue--horizon--calibration scores, all using the same short record.

@@ -1,0 +1,212 @@
+\section{Discretisation and analysis}
+\label{sec:disc}
+
+The comparison starts with the course Rusanov method, then examines what is gained by resolving the interface waves with Godunov and reconstructing the cell data with MUSCL. All three use the same conservative update.
+
+Divide a length-$L$ interval into $N$ cells $I_j=[jh,(j+1)h)$ of width $h=L/N$, and let $U_j^n$ approximate the cell average of $\rho$ at $t_n$. Let $x_{j\pm1/2}$ denote the two cell faces and let $\bar\rho_j=h^{-1}\int_{I_j}\rho\,\mathrm{d}x$. Integrating \eqref{eq:lwr} over the cell first gives
+\[
+h\frac{\mathrm{d}\bar\rho_j}{\mathrm{d}t}
+= q\bigl(\rho(x_{j-1/2},t)\bigr)-q\bigl(\rho(x_{j+1/2},t)\bigr)
++\int_{I_j}s\,\mathrm{d}x.
+\]
+Integration from $t_n$ to $t_{n+1}$ introduces the time average of each face flux. Approximating those averages by $F^n$ and the space--time average of the source by $s_j^n$ gives
+\begin{equation}
+U_j^{n+1}=U_j^n-\frac{\Delta t}{h}\left(F_{j+1/2}^n-F_{j-1/2}^n\right)+\Delta t\,s_j^n.
+\label{eq:fvupdate}
+\end{equation}
+With periodic indexing, summation telescopes:
+\(
+h\sum_j U_j^{n+1}-h\sum_j U_j^n=\Delta t\,h\sum_j s_j^n.
+\)
+This is a discrete storage balance. On an open section, the boundary-flux difference remains and must be included before any conservation claim about observations.
+
+\subsection{Course baseline: fixed-speed Rusanov}
+\label{sec:baseline}
+
+Lecture 6 introduces two ways to transport a density perturbation on a grid. Signed upwind follows its direction of travel. Lax--Wendroff uses information from both neighbours to approximate its translation through second order. We derive these stencils first and then use the traffic flux to test what happens when the wave speed changes sign.
+
+Lecture 6 starts from $w_t+aw_x=0$ and traces the value at $x_j$ back to $x_j-a\Delta t$. If $c=a\Delta t/h$ and $|c|\le1$, interpolation between the two cell centres on that side gives the signed upwind step \cite{lec6}
+\begin{equation}
+U_j^{n+1}=U_j^n-c^+(U_j^n-U_{j-1}^n)-c^-(U_{j+1}^n-U_j^n),
+\qquad c^+=\max(c,0),\quad c^-=\min(c,0).
+\label{eq:upwind}
+\end{equation}
+For example, $c=-1/2$ gives equal weights to $U_j$ and $U_{j+1}$. A negative wave speed therefore uses the cell to the right even though the vehicles move to the right. For LWR, linearising about $\rho_*$ sets $a=q'(\rho_*)$. A Godunov step linearised about the same state gives precisely this signed upwind formula. Thus the course CFL argument applies to that linearisation, and the nonlinear flux is needed when neighbouring cells straddle the critical density. This distinction also explains why a single fitted wave speed cannot describe an entire congested record.
+
+The periodic transport exercise in the course problem pack and its signed upwind reference update give an independent check on this link to Godunov. On 100 cells take $U_j=\rho_*+\varepsilon\sin(2\pi x_j)$ and $\Delta t/h=0.45$. At $\rho_*=0.3$ the Courant number is $+0.18$ and the left neighbour enters. At $\rho_*=0.7$ it is $-0.18$ and the right neighbour enters. We subtract the background from the nonlinear Godunov result after one step, divide by $\varepsilon$, and compare every cell with signed upwind applied to the unit sine. In both directions the maximum discrepancy falls from $2.82\times10^{-4}$ to $2.82\times10^{-5}$ when $\varepsilon$ falls from $0.01$ to $0.001$. The quadratic flux leaves an $O(\varepsilon^2)$ correction before normalisation. Signed upwind thus provides a simple check on wave direction. Across the critical density the characteristic speed changes sign and a single frozen-speed stencil no longer resolves the interface.
+
+The course also derives Lax--Wendroff by expanding in time and replacing $w_{tt}$ by $a^2w_{xx}$ \cite{lec6}. The centred second-difference correction yields
+\[
+U_j^{n+1}=U_j^n-\frac{c}{2}(U_{j+1}^n-U_{j-1}^n)+\frac{c^2}{2}(U_{j+1}^n-2U_j^n+U_{j-1}^n).
+\]
+For a smooth linear wave, the resulting amplification factor \(1-ic\sin\theta+c^2(\cos\theta-1)\) agrees with the exact translation factor \(e^{-ic\theta}\) through terms of degree two in $\theta$. This is the local reason for the good smooth-wave accuracy tested in the left panel of Figure~\ref{fig:classroom}. For $0<c<1$, the coefficient $(c^2-c)/2$ of $U_{j+1}$ is negative. A Fourier bound on amplitudes for the linear periodic problem does not make the update a convex average and does not prevent ringing near a jump. To test this distinction for traffic, we adapt the nonlinear Lax--Wendroff flux in the course Burgers example by replacing the Burgers flux with the LWR flux $q$:
+\begin{equation}
+F_{\mathrm{LW}}(L,R)=\frac{q(L)+q(R)}{2}-\frac{\Delta t}{2h}q'\!\left(\frac{L+R}{2}\right)\left[q(R)-q(L)\right].
+\label{eq:lwflux}
+\end{equation}
+For a quadratic $q$, the derivative at the midpoint is the secant speed. For a linear flux $q(U)=aU$, substituting this numerical flux into the finite-volume update gives the classroom stencil above. We use the nonlinear version in the shared smooth, shock and rarefaction tests of Figure~\ref{fig:classroom}. The implementation leaves excursions visible for diagnosis without adding a limiter or clipping the output.
+
+The homogeneous quadratic LWR equation is directly related to the Burgers example in Lecture 6 \cite{lec6,klr20}. Set $z=q'(\rho)=v_f(1-2\rho/\rho_{\max})$. Since \(q(\rho)=v_f\rho_{\max}/4-\rho_{\max}z^2/(4v_f)\) and the change of state is affine, substituting in the conservation law gives \(z_t+(z^2/2)_x=0\). The affine change also carries the jump condition to Burgers' jump condition. It reverses the ordering of the states. For instance, the traffic shock $(0.15,0.65)$ becomes the Burgers shock $(0.7,-0.3)$ in dimensionless units, so its speed is $(0.7-0.3)/2=0.2$. The traffic expansion data $(0.8,0.2)$ become $(-0.6,0.6)$, which give an expanding fan. This connection holds with no ramp source.
+
+Rusanov introduced wave-speed-based dissipation in calculations of gas shocks interacting with barriers \cite{rusanov62}. A speed bound suffices to evaluate the flux even when the interface wave pattern is unknown. Following Lecture 6, we fix $\alpha=v_f$ across the grid. For left and right densities $L$ and $R$, the numerical traffic flux is \cite{lec6,leveque02}
+\begin{equation}
+F_{\mathrm{Rus}}(L,R)=\frac{1}{2}\left[q(L)+q(R)\right]-\frac{\alpha}{2}(R-L).
+\label{eq:rusanov}
+\end{equation}
+The first term is the centred flux and the second damps differences between adjacent states. The formula needs no shock/fan branch and satisfies $F(U,U)=q(U)$. Since $|q'|\le\alpha$ on the physical interval, the flux is nondecreasing in $L$ and nonincreasing in $R$. For the homogeneous Euler update, the partial derivative with respect to $U_j$ is $1-\alpha\Delta t/h$. Together with the two nonnegative neighbour derivatives and preservation of constants, this proves the density bound for $\alpha\Delta t/h\le1$, with periodic or admissible prescribed exterior states. This statement excludes manufactured forcing. If $q(U)=aU$ and $\alpha=|a|$, the flux reduces to ordinary upwind. Using a larger speed bound adds damping, which can be seen in Figure~\ref{fig:riemann}.
+
+For a periodic perturbation about constant $\rho_*$, put $a=q'(\rho_*)$ and $\lambda=\Delta t/h$. The Fourier multiplier is $G=1-\lambda\alpha(1-\cos\theta)-i\lambda a\sin\theta$. Its three stencil weights are $\lambda(\alpha+a)/2$, $1-\lambda\alpha$ and $\lambda(\alpha-a)/2$. Under the stated CFL condition these weights are nonnegative and sum to one, so $|G|\le1$. To identify the damping term, expand the stencil about a smooth perturbation $w$ at $(x_j,t_n)$, holding $\Delta t/h$ fixed. The symmetric difference supplies $\alpha h w_{xx}/2$ while the time expansion supplies $\Delta t\,w_{tt}/2$. At leading order $w_t=-aw_x$, so $w_{tt}=a^2w_{xx}$. Hence
+\begin{equation}
+w_t+aw_x=\nu_{\mathrm{num}}w_{xx}+O(h^2),
+\qquad
+\nu_{\mathrm{num}}=\frac{1}{2}\left(\alpha h-a^2\Delta t\right).
+\label{eq:numdiff}
+\end{equation}
+On full I-80 steps $\Delta t=0.4h/v_f$. Substituting $\alpha=h/\Delta t$ for classical LF and $\alpha=v_f$ for Rusanov gives $\nu_{\mathrm{LF}}-\nu_{\mathrm{Rus}}=0.75\,v_f h$, with units of distance squared per unit time. This is a local prediction for smooth perturbations. Figure~\ref{fig:tv} tests whether the computed profiles are smoother and, separately, whether their observed errors are smaller.
+
+The course advection example uses signed upwind and Lax--Wendroff on a smooth pulse and a square pulse. The classical Lax--Friedrichs update in the course Burgers example averages the two neighbouring densities and subtracts their centred flux difference. Writing it as a face flux exposes the choice that separates it from Rusanov:
+\begin{equation}
+F_{\mathrm{LF}}(L,R)=\frac{1}{2}\left[q(L)+q(R)\right]-\frac{h}{2\Delta t}(R-L).
+\label{eq:lf}
+\end{equation}
+When $\max|q'|\Delta t/h\le1$, its two neighbour coefficients in the linearised update are nonnegative. The same speed condition gives monotonicity of the nonlinear update. It requires only two flux evaluations and neighbour averaging. Its dissipative coefficient grows as the step is shortened on a fixed grid, whereas Rusanov fixes its coefficient from a physical speed bound. Figure~\ref{fig:classroom} tests this distinction at the same step sizes. The same scaffold also shows nonlinear Lax--Wendroff and WENO3 reconstruction of split fluxes. Our WENO extension reconstructs states with WENO5 and uses a Godunov flux. In the numerical comparison we use fixed exterior states so that the shock and fan can be assessed against individual Riemann solutions. On the two step profiles at $N=100$ and Courant number $0.45$, the transformed traffic update and the directly evaluated Lecture 6 Burgers stencil agree to $1.11\times10^{-16}$ in maximum absolute difference after one step.
+
+\subsection{From Rusanov to Godunov and MUSCL}
+\label{sec:godunov}
+
+The first change is to replace the fixed-speed flux by the exact entropy flux. This keeps piecewise constant data and forward Euler, so the comparison with Rusanov isolates the interface flux. The second change reconstructs within each cell and uses a two-stage time step to improve smooth accuracy.
+
+Godunov evolves the discontinuity between neighbouring constant states and averages the resulting solution back onto the grid \cite{godunov59,toro09,leveque02}. Only the state sampled at the stationary cell face determines the flux there. For traffic we can find that state analytically. Conservation across a front moving at speed $a$ requires $a(U_R-U_L)=q(U_R)-q(U_L)$. Factoring the quadratic flux yields
+\[
+q(U_R)-q(U_L)=v_f(U_R-U_L)\left(1-\frac{U_L+U_R}{\rho_{\max}}\right).
+\]
+For $U_L<U_R$, the resulting speed lies strictly between $q'(U_R)$ and $q'(U_L)$, so characteristics enter the front from both sides. The stationary face then samples the upstream state if the shock moves right. Its flux is $q(U_L)$ when $a\ge0$ and $q(U_R)$ otherwise. For $U_L>U_R$ the entropy solution is a rarefaction. The interface takes $q(U_L)$ if $q'(U_L)\ge0$, $q(U_R)$ if $q'(U_R)\le0$, and the maximum flux $q(\rho_{\max}/2)$ for a transonic fan. This explicit entropy selection prevents a stationary expansion shock from being accepted as a solution.
+
+Van Leer's sequel to Godunov allows a linear profile inside a cell, so a resolved gradient survives reconstruction \cite{vanleer79}. Following the slope-limiting principle in his convection study \cite{vanleer77}, and the total-variation-diminishing framework set out by Harten and Sweby \cite{harten83,sweby84}, we choose the monotonized central (MC) slope. It vanishes when the one-sided differences disagree in sign and otherwise restricts the centred slope to twice the smaller one-sided magnitude. MUSCL reconstructs $U_{j}^{L,R}=U_j\mp\sigma_j/2$ with
+\begin{equation}
+\sigma_j=\operatorname{minmod}\left(2(U_j-U_{j-1}),\;\frac{U_{j+1}-U_{j-1}}{2},\;2(U_{j+1}-U_j)\right).
+\label{eq:mc}
+\end{equation}
+The same Godunov flux acts on neighbouring reconstructed states. Time integration uses the two-stage strong-stability-preserving Runge--Kutta formula \(U^{(1)}=U^n+\Delta t\,\mathcal{L}(U^n)\) and \(U^{n+1}=[U^n+U^{(1)}+\Delta t\,\mathcal{L}(U^{(1)})]/2\), including the source at the relevant stage time. We call this MC-limited MUSCL--SSP-RK2. The method starts directly from cell averages, so no multistep start-up is needed. Its final step is shortened to land exactly at the declared final time. The same statement covers all schemes used here: Euler, SSP-RK2 and SSP-RK3 are one-step time integrations, so none of the selected schemes is multistep and no start-up history is required.
+
+For all three schemes, we choose $\Delta t\le0.45h/\max_j|q'(U_j)|$, with a conservative upper speed of $v_f$. This is inside the scalar monotonicity CFL range for the baseline. At an open boundary, the supplied exterior density enters the same numerical flux; whether it influences the interior depends on characteristic direction. Such constant exterior states are appropriate for the short Riemann tests, but observed I-80 boundary inputs require separate treatment. With MC-limited MUSCL, two ghost cells at each open end are held at the prescribed exterior density, and the slope in the adjacent boundary cell is computed from the extended data; at the periodic seam the ghost cells wrap modulo $N$, so the slope in cells $0$ and $N-1$ uses the same stencil as an interior cell. The earlier zero-slope periodic closure is retained only as the documented defect that produced an apparent order $1.53$ (Section~\ref{sec:results}). The open-boundary closure is a constant-state numerical boundary condition, not a time-dependent measured inflow history.
+
+\subsection{Physical basis and relation to operational traffic models}
+\label{sec:physical}
+
+Lighthill and Whitham and, independently, Richards describe changes in traffic density through vehicle conservation and a flow determined by density \cite{lighthill55,richards56}. We close that model by assuming speed decreases linearly with density. With vehicle mean speed $v(\rho)=v_f(1-\rho/\rho_{\max})$, the transported flux is $q=\rho v$. Linearising about a constant density $\rho_*$ gives $w_t+q'(\rho_*)w_x=0$, where $q'(\rho_*)=v_f(1-2\rho_*/\rho_{\max})$. The vehicle speed $q(\rho)/\rho$ stays positive for $0<\rho<\rho_{\max}$, while the disturbance speed $q'(\rho)$ becomes negative above half the jam density. This physical distinction motivates our independent observation-side lag test.
+
+In Daganzo's cell-transmission model the upstream cell can send only the flow that the downstream cell can receive \cite{daganzo94}. We retain this sending and receiving rule and compute its two terms from our quadratic traffic flux. For our concave quadratic diagram, let $\rho_c=\rho_{\max}/2$, $Q=q(\rho_c)$ and define demand and supply by
+\[
+D(\rho)=\begin{cases} q(\rho), & \rho\le\rho_c,\\ Q, & \rho>\rho_c,\end{cases}
+\qquad
+S(\rho)=\begin{cases} Q, & \rho\le\rho_c,\\ q(\rho), & \rho>\rho_c.\end{cases}
+\]
+Then \(F(U_L,U_R)=\min(D(U_L),S(U_R))\) reproduces the scalar Godunov flux. An upstream demand cannot force more vehicles through a downstream congested cell than its supply accepts. This is directly relevant to queue spillback. At a merge, two approaches share that receiving supply. Section~\ref{sec:ramp} counts the lane transitions actually recorded at the merge.
+
+\subsection{Consistency, entropy, and the scope of stability claims}
+\label{sec:consistency}
+
+Lax and Wendroff showed that a bounded, suitably convergent sequence from a consistent conservative discretisation has a weak solution as its limit \cite{laxwendroff60}. That result leaves open which weak solution is selected. The entropy condition gives a check we can apply directly to our traffic flux \cite{leveque02}. For the homogeneous scalar law, a shock joins states at speed $s=(q_R-q_L)/(\rho_R-\rho_L)$. Since $q''=-2v_f/\rho_{\max}<0$, the entropy inequalities $q'(\rho_L)>s>q'(\rho_R)$ hold for $\rho_L<\rho_R$. The reverse ordering produces a fan rather than an expansion shock. Weak conservation alone cannot distinguish these cases; that is why both analytic benchmarks are necessary.
+
+For a smooth positive characteristic speed $a$, first-order Godunov reduces locally to upwind Euler. Taylor expansion gives
+\[
+w_t+aw_x=\frac{ah}{2}(1-C)w_{xx}+O(h^2,\Delta t^2),\qquad C=\frac{a\Delta t}{h}.
+\]
+The leading artificial diffusion explains front spreading and why stability alone cannot establish fidelity. The Fourier multiplier is $G(\theta)=1-C+Ce^{-i\theta}$, with
+\[
+|G|^2=1-2C(1-C)(1-\cos\theta).
+\]
+For $0\le C\le1$, all Fourier modes are bounded; for $C>1$, the alternating mode $\theta=\pi$ grows. This derivation applies to the linearisation about a uniform state on a periodic uniform grid. It does not prove nonlinear stability of a measured merge. The nonlinear Godunov flux is nondecreasing in its left argument and nonincreasing in its right; monotone finite-volume theory supplies the appropriate scalar entropy framework under its CFL assumptions \cite{leveque02}.
+
+Where the limiter remains inactive, central linear reconstruction has second-order spatial consistency. Near extrema and discontinuities the limiter can reduce local order, so we measure the global error rather than assuming the formal rate. SSP-RK2 is a convex combination of forward Euler steps \cite{gottlieb01}; it preserves a convex stability property only if the spatial forward Euler operator has that property at the chosen step. The SSP result alone proves neither a particular spatial CFL bound nor an invariant-domain guarantee for arbitrary sources. We therefore retain separate density-bound and total-variation diagnostics. The homogeneous baseline uses a conservative CFL of $0.45$. Source-driven and observed open-boundary extensions require their own balance checks.
+
+\subsection{Time-stepping algorithm}
+\label{sec:algo}
+
+\emph{Algorithm 1.} Advance the finite-volume solution.\\
+\textit{Input:} cell averages $U^0$, flux $q$, boundary rule, grid width $h$, final time $T$, scheme and optional source.\\
+\textit{Output:} final averages and diagnostic history.
+\begin{enumerate}[label=\arabic*.,leftmargin=2em]
+\item Initialise $t=0$ and record the initial mass.
+\item While $t<T$, choose $\Delta t$ from the CFL bound, any step cap and $T-t$.
+\item Fill the ghost cells. Use constant states for the fixed-speed and Godunov fluxes, MC face states for MUSCL, or nonlinear stencil weights for periodic WENO.
+\item Form the flux difference and add the source where used. Advance by Euler, SSP-RK2 or SSP-RK3 as selected. Refresh the ghost data at each stage. For WENO, retry an out-of-bounds Euler stage with Godunov.
+\item Check density and mass where applicable, record the diagnostics, advance $t$ and return to step 2.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm, every node/.style={font=\small},
+box/.style={draw,rounded corners=1pt,minimum width=7.4cm,minimum height=0.62cm,align=center},
+arr/.style={-{Latex[length=2mm]}}]
+\node[box] (a) {Initialise $U^0$, $t=0$};
+\node[box,below=of a] (b) {$t<T$?};
+\node[box,below=of b] (c) {Choose step and fill boundaries};
+\node[box,below=of c] (d) {Reconstruct and compute fluxes};
+\node[box,below=of d] (e) {Advance stages; retry WENO if needed};
+\node[box,below=of e] (f) {Check, record and advance time};
+\node[box,below=of f,minimum width=4.5cm] (g) {Return};
+\draw[arr] (a)--(b);
+\draw[arr] (b)--node[right]{yes}(c);
+\draw[arr] (c)--(d);
+\draw[arr] (d)--(e);
+\draw[arr] (e)--(f);
+\draw[arr] (b.west)--++(-0.8,0)|-(g.west) node[pos=0.25,left]{no};
+\draw[arr] (f.east)--++(0.8,0)|-(b.east);
+\end{tikzpicture}
+\caption{Time loop for the finite-volume solvers. Replay steps land on the endpoints of the observed averaging interval.}
+\label{fig:loop}
+\end{figure}
+
+The loop in Figure~\ref{fig:loop} keeps the boundary fill inside the time update. This matters at the periodic seam and during each Runge--Kutta stage. The WENO retry acts on the full Euler stage before the diagnostics are updated, so both cells still use the same flux at their shared face. Logging delimits the step in which a bound or balance check first fails. For $q(\rho)=\rho(1-\rho)$ and $(U_L,U_R)=(0.15,0.65)$, the shock speed is $1-U_L-U_R=0.20$. It is positive, so the interface flux is $q(0.15)=0.1275$. This fixes the upwind selection; using the right flux $q(0.65)=0.2275$ would give the wrong interface flux, not a correct Godunov solution. For $(U_L,U_R)=(0.8,0.2)$, the characteristic speeds are $-0.6$ and $0.6$, so the interface lies inside a rarefaction and has density $0.5$ and flux $0.25$. Both fluxes are asserted in the tests.
+
+\subsection{Implementation boundary: team code and library use}
+\label{sec:boundary}
+
+All flux formulae, reconstructions, boundary closures, time integrations, input filtering and diagnostics used in this report are implemented by the team in Python with NumPy array arithmetic; the updates applied are exactly those derived in this section. No external CFD package, black-box Riemann solver or library time integrator supplies a scheme update. The two course-supplied data scripts, \texttt{download\_i80.py} and \texttt{build\_panel.py}, use only the Python standard library for retrieval and Edie aggregation and are described in Section~\ref{sec:repro}. Figure generation uses Matplotlib; it does not enter any numerical result. \teamfill{confirm package list and versions, e.g.\ Python 3.x, NumPy x.y, Matplotlib x.y; if any SciPy or other library routine is called anywhere, replace this sentence by naming the routine, its options/tolerances and why it suits the problem}. No iterative linear solve is used: every scheme is explicit and all arithmetic is IEEE double precision.
+
+\subsection{Stability restrictions actually imposed and higher-order reconstruction}
+\label{sec:stability}
+
+Table~\ref{tab:cfl} collects the restriction that each scheme actually carries, the step rule used in its runs, and where the argument is given. The table distinguishes a derived threshold (Rusanov and the linear upwind/LW bounds), a sufficient monotonicity condition (Godunov and classical LF), and a working safeguard where no sharp nonlinear bound is claimed (WENO5).
+
+\begin{table}[tbp]
+\centering
+\footnotesize
+\caption{Stability restriction, step rule actually imposed and derivation location for every scheme used.}
+\label{tab:cfl}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.20\textwidth}p{0.30\textwidth}p{0.28\textwidth}p{0.14\textwidth}@{}}
+\toprule
+Scheme & Restriction carried & Step actually used & Derived in \\
+\midrule
+Signed upwind (linearised LWR) & $|c|\le1$, $c=q'(\rho_*)\Delta t/h$; convex weights. In the frozen-speed replay $a=q'(\bar\rho)$. & Replay: $\Delta t=0.4h/v_f$ (within bound since $|q'|\le v_f$). & \S\ref{sec:baseline}, eq.~\eqref{eq:upwind} \\
+Course Rusanov ($\alpha=v_f$) & Monotone/maximum principle for $\alpha\Delta t/h\le1$; Fourier weights nonnegative under the same condition. & Core tests: $\le0.45h/\max|q'|$; replay: $0.4h/v_f$. & \S\ref{sec:baseline}, eqs.~\eqref{eq:rusanov}--\eqref{eq:numdiff} \\
+Godunov (exact entropy flux) & Monotone under $\max|q'|\Delta t/h\le1$; linearised upwind multiplier bounded for $C\le1$. & Same $0.45$ cap; replay $0.4h/v_f$. & \S\ref{sec:godunov}, \S\ref{sec:consistency} \\
+MC-MUSCL--SSP-RK2 & CFL $\le0.45$, below the $1/2$ working bound used for limited MUSCL--SSP-RK2; limiter active near extrema. & Same $0.45$ cap; replay $0.4h/v_f$. & \S\ref{sec:godunov}, \S\ref{sec:consistency} \\
+Classical Lax--Friedrichs & Monotone under $\max|q'|\Delta t/h\le1$; coefficient uses $h/\Delta t$. & Smooth test $\Delta t=0.1h$; shock/fan and replay $0.45h/v_f$ and $0.4h/v_f$. & \S\ref{sec:baseline}, eq.~\eqref{eq:lf}; \S\ref{sec:consistency} \\
+Nonlinear Lax--Wendroff & Linear Fourier bound $|c|\le1$; no entropy or monotonicity guarantee (ringing and stationary fan observed). & Same $0.4h/v_f$ replay schedule; $0.45h/v_f$ in shock/fan test. & \S\ref{sec:baseline}, eq.~\eqref{eq:lwflux} \\
+WENO5 + SSP-RK3 & No sharp nonlinear CFL claimed; periodic verification caps $\Delta t\le0.1h$; replay uses the common $0.4h/v_f$ schedule with per-stage invariant-range retry to first-order Godunov. & $\Delta t\le0.1h$ in Figure~\ref{fig:weno}; replay $0.4h/v_f$. & \S\ref{sec:stability} and \S\ref{sec:weno} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The WENO5 extension used in Section~\ref{sec:weno} is specified here in full. At the right face of cell $j$, Jiang and Shu's three candidate values are \cite{jiangshu96}
+\[
+p_0=\frac{2U_{j-2}-7U_{j-1}+11U_j}{6},\qquad
+p_1=\frac{-U_{j-1}+5U_j+2U_{j+1}}{6},\qquad
+p_2=\frac{2U_j+5U_{j+1}-U_{j+2}}{6}.
+\]
+Their smoothness indicators are
+\begin{align*}
+\beta_0&=\frac{13}{12}(U_{j-2}-2U_{j-1}+U_j)^2+\frac{1}{4}(U_{j-2}-4U_{j-1}+3U_j)^2,\\
+\beta_1&=\frac{13}{12}(U_{j-1}-2U_j+U_{j+1})^2+\frac{1}{4}(U_{j-1}-U_{j+1})^2,\\
+\beta_2&=\frac{13}{12}(U_j-2U_{j+1}+U_{j+2})^2+\frac{1}{4}(3U_j-4U_{j+1}+U_{j+2})^2.
+\end{align*}
+The nonlinear weights are $\omega_k=\alpha_k/\sum_{l=0}^{2}\alpha_l$ with $\alpha_k=d_k/(10^{-6}+\beta_k)^2$ and $d=(0.1,0.6,0.3)$. The reconstructed right-face value is the weighted combination
+\[
+U_{j+1/2}^{-}=\omega_0p_0+\omega_1p_1+\omega_2p_2.
+\]
+Reflection of the index stencil about $x_{j+1/2}$ gives the mirror value at the same interface, denoted $U_{j+1/2}^{+}$; the interface flux is the Godunov flux applied to the two reconstructed states, $F_{j+1/2}=F_{\mathrm G}(U_{j+1/2}^{-},U_{j+1/2}^{+})$, so the update remains conservative. Time is advanced by the three-stage SSP-RK3 formula $U_1=E(U)$, $U_2=\tfrac34U+\tfrac14E(U_1)$, $U^{n+1}=\tfrac13U+\tfrac23E(U_2)$, where $E$ is an Euler substep. At the periodic seam the stencil wraps; at an open end the three exterior ghost cells are held at the issue-time boundary value and the exterior face state is not reconstructed. If any updated cell leaves $[-10^{-12},\rho_{\max}+10^{-12}]$, the whole Euler stage is recomputed with first-order Godunov; this global retry preserves the telescoping flux balance, whereas clipping individual cells would not.
+

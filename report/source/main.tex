@@ -1,0 +1,87 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+% Regular-weight headings, captions and contents entries.
+\titleformat{\section}{\Large\mdseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\mdseries}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\mdseries}{\thesubsubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus 1ex minus .2ex}{1.2ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{1.8ex plus .8ex minus .2ex}{0.9ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{1.4ex plus .6ex minus .2ex}{0.7ex plus .2ex}
+
+\renewcommand{\contentsname}{\normalfont\Large Contents}
+\renewcommand{\refname}{\normalfont\Large References}
+\captionsetup{font=small,labelfont=normalfont,textfont=normalfont}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+\renewcommand{\cftsubsecfont}{\normalfont}
+\renewcommand{\cftsubsecpagefont}{\normalfont}
+\setlength{\cftbeforesecskip}{0.5em}
+\setlist[itemize]{leftmargin=1.5em,itemsep=0.25em}
+\setlist[enumerate]{leftmargin=1.8em,itemsep=0.25em}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\newcommand{\teamfill}[1]{\textsf{[TEAM-FILL: #1]}}
+\newcommand{\verifycode}[1]{\textsf{[VERIFY-CODE: #1]}}
+
+\begin{document}
+
+\begin{titlepage}
+\pagenumbering{roman}
+\centering
+{\LARGE Traffic Flow on I-80\par}
+\vspace{0.6em}
+{\large MTH321 Project 3\par}
+\vspace{2.2em}
+{\large Team: \teamfill{team name / number}\par}
+\vspace{0.6em}
+{\large Names and student IDs: \teamfill{Member 1 (student ID); Member 2 (student ID); Member 3 (student ID); Member 4 (student ID)}\par}
+\vspace{0.6em}
+{\large Date: \teamfill{submission date}\par}
+\vspace{2.2em}
+\begin{minipage}{0.86\textwidth}
+\centering
+{\large Abstract\par}
+\vspace{0.4em}
+\small
+We ask whether a scheme that resolves a traffic wave accurately also predicts measured density on I-80. On the 100-cell shock benchmark, Godunov reduces the mean absolute density error from $6.57\times10^{-3}$ for fixed-speed Rusanov to $2.24\times10^{-3}$. On smooth data, limited MUSCL reaches the specified error target with $40$ cells, compared with $640$ for Godunov. We then replay seven numerical methods on the same observed 15-minute record. Classical Lax--Friedrichs has the lowest pooled error at $10$\,s in all nine calibrations. At $30$\,s, Rusanov leads in six calibrations and classical Lax--Friedrichs in three. At $60$\,s, signed upwind with a wave speed fixed at forecast issue time leads in all nine. At the representative calibration its error is $81.05$ vehicles/mile, compared with $83.75$ for Rusanov and $94.82$ for persistence. The rankings pool five issue times from one record. They depend on forecast horizon and do not establish performance on a different day.
+\end{minipage}
+\end{titlepage}
+\pagenumbering{arabic}
+
+\tableofcontents
+\newpage
+
+\input{sec1.tex}
+\input{sec2.tex}
+\input{sec34.tex}
+\input{sec47.tex}
+\input{sec57.tex}
+\input{biblio.tex}
+
+\end{document}
